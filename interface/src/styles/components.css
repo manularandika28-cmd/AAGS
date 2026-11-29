@@ -1496,3 +1496,46 @@ html[data-theme="light"] .loading-spinner {
     transform: none;
   }
 }
+
+
+.custom-scrollbar {
+  scrollbar-width: auto;
+  scrollbar-color: #94a3b8 #e2e8f0;
+  scrollbar-gutter: stable;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border: 2px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Vertical scrollbar arrow buttons */
+.custom-scrollbar::-webkit-scrollbar-button:single-button {
+  display: block;
+  width: 12px;
+  height: 14px;
+  background-color: #e2e8f0;
+}
+
+.custom-scrollbar::-webkit-scrollbar-button:single-button:vertical:decrement {
+  background-color: #e2e8f0;
+}
+
+.custom-scrollbar::-webkit-scrollbar-button:single-button:vertical:increment {
+  background-color: #e2e8f0;
+}

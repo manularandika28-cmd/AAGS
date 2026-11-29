@@ -1,59 +1,111 @@
+
 import bcrypt from 'bcrypt';
 import { pool } from '../db.js';
 import { supabase } from '../config/supabase.js';
 
+
 /*
- * Get the table/key/name column belonging to the authenticated role.
+ * Authenticated role -> database table configuration.
+ * All identifiers below are hardcoded and role-whitelisted.
  */
 const getUserTable = (role) => {
-    switch (role) {
-        case 'Student':
-            return {
-                table: 'students',
-                idColumn: 'student_id',
-                nameColumn: 'student_name',
-            };
-
-        case 'Lecturer':
-            return {
-                table: 'lecturers',
-                idColumn: 'lecturer_id',
-                nameColumn: 'name',
-            };
-
-        case 'HOD':
-            return {
-                table: 'hods',
-                idColumn: 'hod_id',
-                nameColumn: 'name',
-            };
-
-        case 'Dean':
-            return {
-                table: 'deans',
-                idColumn: 'dean_id',
-                nameColumn: 'name',
-            };
-
-        case 'Admin':
-            return {
-                table: 'admins',
-                idColumn: 'admin_id',
-                nameColumn: 'admin_name',
-            };
-
-        case 'Medical Officer':
-    return {
-        table: 'medical_officers',
-        idColumn: 'medical_officer_id',
-        nameColumn: 'name',
+    const tables = {
+        Student: {
+            table: 'students',
+            idColumn: 'student_id',
+            nameColumn: 'student_name',
+        },
+        Lecturer: {
+            table: 'lecturers',
+            idColumn: 'lecturer_id',
+            nameColumn: 'name',
+        },
+        HOD: {
+            table: 'hods',
+            idColumn: 'hod_id',
+            nameColumn: 'name',
+        },
+        Dean: {
+            table: 'deans',
+            idColumn: 'dean_id',
+            nameColumn: 'name',
+        },
+        Admin: {
+            table: 'admins',
+            idColumn: 'admin_id',
+            nameColumn: 'admin_name',
+        },
+        'Medical Officer': {
+            table: 'medical_officers',
+            idColumn: 'medical_officer_id',
+            nameColumn: 'name',
+        },
     };
 
-        default:
-            return null;
-    }
+    return tables[role] || null;
 };
 
+const DEFAULT_PREFERENCES = {
+    notifications_enabled: true,
+    notification_badge: true,
+    theme: 'dark',
+    language: 'English',
+    timezone: 'Asia/Colombo',
+    date_format: 'DD/MM/YYYY',
+    meeting_reminders_enabled: true,
+    meeting_reminder_minutes: 15,
+};
+
+const getProfilePreferences = async (role, userId) => {
+    await pool.query(
+        `
+        INSERT INTO user_preferences (role, user_id)
+        VALUES ($1, $2)
+        ON CONFLICT (role, user_id)
+        DO NOTHING
+        `,
+        [role, userId]
+    );
+const result = await pool.query(
+    `
+    SELECT
+        notifications_enabled,
+        notification_badge,
+        theme,
+        language,
+        timezone,
+        date_format,
+        meeting_reminders_enabled,
+        meeting_reminder_minutes
+    FROM user_preferences
+    WHERE role = $1
+      AND user_id = $2
+    `,
+    [role, userId]
+);
+
+    const preferences = result.rows[0] || {
+        ...DEFAULT_PREFERENCES,
+    };
+
+    // AAGS currently supports English only.
+    if (preferences.language !== 'English') {
+        await pool.query(
+            `
+            UPDATE user_preferences
+            SET language = 'English',
+                updated_at = NOW()
+            WHERE role = $1
+              AND user_id = $2
+            `,
+            [role, userId]
+        );
+
+        preferences.language = 'English';
+    }
+
+    return preferences;
+};
 
 /*
  * GET /api/settings/profile
@@ -68,14 +120,14 @@ export const getProfile = async (req, res) => {
             });
         }
 
-        const { table, idColumn, nameColumn } = config;
+        const {
+            table,
+            idColumn,
+            nameColumn,
+        } = config;
 
         let query;
-        const params = [req.user.userId];
 
-        /*
-         * Students have department information.
-         */
         if (req.user.role === 'Student') {
             query = `
                 SELECT
@@ -86,18 +138,15 @@ export const getProfile = async (req, res) => {
                     s.is_active,
                     s.created_at,
                     s.department_id,
+                    s.academic_level,
+                    s.semester AS current_semester,
                     d.dep_name AS department_name
                 FROM ${table} s
                 LEFT JOIN departments d
                     ON s.department_id = d.department_id
                 WHERE s.${idColumn} = $1
             `;
-        }
-
-        /*
-         * Lecturers have department information.
-         */
-        else if (req.user.role === 'Lecturer') {
+        } else if (req.user.role === 'Lecturer') {
             query = `
                 SELECT
                     l.lecturer_id AS user_id,
@@ -113,30 +162,7 @@ export const getProfile = async (req, res) => {
                     ON l.department_id = d.department_id
                 WHERE l.${idColumn} = $1
             `;
-        }
-
-
-        /*
- * Medical Officer profile.
- */
-else if (req.user.role === 'Medical Officer') {
-    query = `
-        SELECT
-            medical_officer_id AS user_id,
-            name,
-            email,
-            NULL::text AS profile_picture_url,
-            is_active,
-            created_at
-        FROM medical_officers
-        WHERE medical_officer_id = $1
-    `;
-}
-
-        /*
-         * HOD / Dean / Admin.
-         */
-        else {
+        } else {
             query = `
                 SELECT
                     ${idColumn} AS user_id,
@@ -150,7 +176,10 @@ else if (req.user.role === 'Medical Officer') {
             `;
         }
 
-        const result = await pool.query(query, params);
+        const result = await pool.query(
+            query,
+            [req.user.userId]
+        );
 
         if (result.rows.length === 0) {
             return res.status(404).json({
@@ -161,7 +190,8 @@ else if (req.user.role === 'Medical Officer') {
         const profile = result.rows[0];
 
         /*
-         * Student academic information.
+         * Student courses.
+         * courses.academic_year does not exist in your schema.
          */
         if (req.user.role === 'Student') {
             const academicResult = await pool.query(
@@ -172,13 +202,13 @@ else if (req.user.role === 'Medical Officer') {
                     c.course_name,
                     c.credit,
                     c.semester,
-                    c.academic_year
+                    c.academic_level
                 FROM enrollments e
                 INNER JOIN courses c
                     ON e.course_id = c.course_id
                 WHERE e.student_id = $1
                 ORDER BY
-                    c.academic_year,
+                    c.academic_level,
                     c.semester,
                     c.course_code
                 `,
@@ -188,45 +218,10 @@ else if (req.user.role === 'Medical Officer') {
             profile.courses = academicResult.rows;
         }
 
-        /*
-         * Preferences.
-         */
-        const preferencesResult = await pool.query(
-            `
-            SELECT
-                notifications_enabled,
-                theme,
-                language,
-                timezone
-            FROM user_preferences
-            WHERE role = $1
-              AND user_id = $2
-            `,
-            [req.user.role, req.user.userId]
+        profile.preferences = await getProfilePreferences(
+            req.user.role,
+            req.user.userId
         );
-
-        if (preferencesResult.rows.length === 0) {
-            await pool.query(
-                `
-                INSERT INTO user_preferences
-                    (role, user_id)
-                VALUES
-                    ($1, $2)
-                ON CONFLICT (role, user_id)
-                DO NOTHING
-                `,
-                [req.user.role, req.user.userId]
-            );
-
-            profile.preferences = {
-                notifications_enabled: true,
-                theme: 'dark',
-                language: 'English',
-                timezone: 'Asia/Colombo',
-            };
-        } else {
-            profile.preferences = preferencesResult.rows[0];
-        }
 
         profile.role = req.user.role;
 
@@ -241,7 +236,6 @@ else if (req.user.role === 'Medical Officer') {
     }
 };
 
-
 /*
  * PATCH /api/settings/profile
  */
@@ -255,27 +249,34 @@ export const updateProfile = async (req, res) => {
             });
         }
 
-        const { table, idColumn, nameColumn } = config;
+        const {
+            table,
+            idColumn,
+            nameColumn,
+        } = config;
 
-        const { name, email } = req.body;
+        const name =
+            typeof req.body.name === 'string'
+                ? req.body.name.trim()
+                : '';
 
-        if (!name || !name.trim()) {
+        const email =
+            typeof req.body.email === 'string'
+                ? req.body.email.trim().toLowerCase()
+                : '';
+
+        if (!name) {
             return res.status(400).json({
                 error: 'Name is required',
             });
         }
 
-        if (!email || !email.trim()) {
+        if (!email) {
             return res.status(400).json({
                 error: 'Email is required',
             });
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
-
-        /*
-         * Check whether another account already uses the email.
-         */
         const emailCheck = await pool.query(
             `
             SELECT ${idColumn}
@@ -284,10 +285,7 @@ export const updateProfile = async (req, res) => {
               AND ${idColumn} <> $2
             LIMIT 1
             `,
-            [
-                normalizedEmail,
-                req.user.userId,
-            ]
+            [email, req.user.userId]
         );
 
         if (emailCheck.rows.length > 0) {
@@ -308,11 +306,7 @@ export const updateProfile = async (req, res) => {
                 ${nameColumn} AS name,
                 email
             `,
-            [
-                name.trim(),
-                normalizedEmail,
-                req.user.userId,
-            ]
+            [name, email, req.user.userId]
         );
 
         if (result.rows.length === 0) {
@@ -338,28 +332,11 @@ export const updateProfile = async (req, res) => {
     }
 };
 
-
 /*
  * PATCH /api/settings/profile-picture
  *
- * Uploads/replaces the authenticated user's profile picture.
- *
- * Storage structure:
- *
- * profile-pictures/
- *     student/
- *         123
- *     lecturer/
- *         456
- *     hod/
- *         789
- *     dean/
- *         10
- *     admin/
- *         20
- *
- * The same path is reused for the same user.
- * upsert: true means a new picture replaces the old one.
+ * Upload the new object first. Only after the database is
+ * updated successfully are old extension variants removed.
  */
 export const updateProfilePicture = async (req, res) => {
     try {
@@ -377,93 +354,38 @@ export const updateProfilePicture = async (req, res) => {
             });
         }
 
-        const userId = req.user.userId;
-
-        /*
-         * Determine the correct extension.
-         */
         const extensionMap = {
             'image/jpeg': 'jpg',
             'image/png': 'png',
             'image/webp': 'webp',
         };
 
-        const extension =
-            extensionMap[req.file.mimetype];
+        const extension = extensionMap[req.file.mimetype];
 
         if (!extension) {
             return res.status(400).json({
-                error:
-                    'Only JPEG, PNG and WebP images are allowed',
+                error: 'Only JPEG, PNG and WebP images are allowed',
             });
         }
 
-        const folder =
-            req.user.role.toLowerCase();
+        const userId = req.user.userId;
+        const folder = req.user.role.toLowerCase();
+        const filePath = `${folder}/${userId}.${extension}`;
+
+        console.log('Profile picture upload:', {
+            role: req.user.role,
+            userId,
+            fileName: req.file.originalname,
+            mimeType: req.file.mimetype,
+            size: req.file.size,
+            path: filePath,
+        });
 
         /*
-         * New fixed path WITH extension.
-         *
-         * Example:
-         *
-         * profile-pictures/
-         * └── admin/
-         *     └── 1.jpg
-         */
-        const filePath =
-            `${folder}/${userId}.${extension}`;
-
-        console.log('\n================================');
-        console.log('PROFILE PICTURE UPDATE');
-        console.log('Role:', req.user.role);
-        console.log('User ID:', userId);
-        console.log('Original file:', req.file.originalname);
-        console.log('MIME:', req.file.mimetype);
-        console.log('Size:', req.file.size);
-        console.log('New path:', filePath);
-        console.log('================================');
-
-        /*
-         * Remove old possible files.
-         *
-         * This removes:
-         *
-         * admin/1
-         * admin/1.jpg
-         * admin/1.png
-         * admin/1.webp
-         *
-         * This makes sure only the latest picture remains.
-         */
-        const oldPaths = [
-            `${folder}/${userId}`,
-            `${folder}/${userId}.jpg`,
-            `${folder}/${userId}.png`,
-            `${folder}/${userId}.webp`,
-        ];
-
-        const {
-            error: removeError,
-        } = await supabase.storage
-            .from('profile-pictures')
-            .remove(oldPaths);
-
-        if (removeError) {
-            console.warn(
-                'Old profile picture removal warning:',
-                removeError
-            );
-        } else {
-            console.log(
-                'Old profile picture objects removed.'
-            );
-        }
-
-        /*
-         * Upload the new image.
+         * upsert:true replaces the same extension path.
+         * Other extension variants remain until DB update succeeds.
          */
         const {
-            data: uploadData,
             error: uploadError,
         } = await supabase.storage
             .from('profile-pictures')
@@ -472,16 +394,13 @@ export const updateProfilePicture = async (req, res) => {
                 req.file.buffer,
                 {
                     contentType: req.file.mimetype,
-                    cacheControl: '0',
-                    upsert: false,
+                    cacheControl: '3600',
+                    upsert: true,
                 }
             );
 
         if (uploadError) {
-            console.error(
-                'SUPABASE UPLOAD ERROR:',
-                uploadError
-            );
+            console.error('Supabase upload error:', uploadError);
 
             return res.status(500).json({
                 error:
@@ -490,31 +409,14 @@ export const updateProfilePicture = async (req, res) => {
             });
         }
 
-        console.log(
-            'NEW SUPABASE OBJECT:',
-            uploadData
-        );
-
-        /*
-         * Generate public URL.
-         */
         const {
             data: publicUrlData,
         } = supabase.storage
             .from('profile-pictures')
             .getPublicUrl(filePath);
 
-        const profilePictureUrl =
-            publicUrlData.publicUrl;
+        const profilePictureUrl = publicUrlData.publicUrl;
 
-        console.log(
-            'NEW PUBLIC URL:',
-            profilePictureUrl
-        );
-
-        /*
-         * Save new URL to PostgreSQL.
-         */
         const result = await pool.query(
             `
             UPDATE ${config.table}
@@ -522,10 +424,88 @@ export const updateProfilePicture = async (req, res) => {
             WHERE ${config.idColumn} = $2
             RETURNING profile_picture_url
             `,
-            [
-                profilePictureUrl,
-                userId,
-            ]
+            [profilePictureUrl, userId]
+        );
+
+        if (result.rows.length === 0) {
+            /*
+             * Best-effort cleanup of the uploaded object
+             * if the authenticated user record no longer exists.
+             */
+            await supabase.storage
+                .from('profile-pictures')
+                .remove([filePath]);
+
+            return res.status(404).json({
+                error: 'User not found',
+            });
+        }
+
+        /*
+         * Remove old extension variants after successful DB update.
+         * Preserve the newly uploaded object.
+         */
+        const oldPaths = [
+            `${folder}/${userId}`,
+            `${folder}/${userId}.jpg`,
+            `${folder}/${userId}.png`,
+            `${folder}/${userId}.webp`,
+        ].filter((path) => path !== filePath);
+
+        const { error: removeError } = await supabase.storage
+            .from('profile-pictures')
+            .remove(oldPaths);
+
+        if (removeError) {
+            console.warn(
+                'Old profile picture cleanup warning:',
+                removeError.message
+            );
+        }
+
+        return res.json({
+            message: 'Profile picture updated successfully',
+            profile_picture_url:
+                result.rows[0].profile_picture_url,
+        });
+
+    } catch (error) {
+        console.error('Profile picture update error:', error);
+
+        return res.status(500).json({
+            error: 'Failed to update profile picture',
+        });
+    }
+};
+
+
+/*
+ * DELETE /api/settings/profile-picture
+ *
+ * Removes the authenticated user's profile picture.
+ */
+export const removeProfilePicture = async (req, res) => {
+    try {
+        const config = getUserTable(req.user.role);
+
+        if (!config) {
+            return res.status(400).json({
+                error: 'Unsupported user role',
+            });
+        }
+
+        const userId = req.user.userId;
+        const folder = req.user.role.toLowerCase();
+
+        // Clear the database reference first.
+        const result = await pool.query(
+            `
+                UPDATE ${config.table}
+                SET profile_picture_url = NULL
+                WHERE ${config.idColumn} = $1
+                RETURNING ${config.idColumn} AS user_id
+            `,
+            [userId]
         );
 
         if (result.rows.length === 0) {
@@ -534,29 +514,37 @@ export const updateProfilePicture = async (req, res) => {
             });
         }
 
-        console.log(
-            'DATABASE UPDATED:',
-            result.rows[0].profile_picture_url
-        );
+        // Remove all possible image extensions used by the upload handler.
+        const paths = [
+            `${folder}/${userId}`,
+            `${folder}/${userId}.jpg`,
+            `${folder}/${userId}.png`,
+            `${folder}/${userId}.webp`,
+        ];
+
+        const { error: removeError } = await supabase.storage
+            .from('profile-pictures')
+            .remove(paths);
+
+        if (removeError) {
+            // The database is already cleared, so the UI can still show
+            // the default avatar. Log any storage cleanup failure.
+            console.warn(
+                'Profile picture storage cleanup warning:',
+                removeError.message
+            );
+        }
 
         return res.json({
-            message:
-                'Profile picture updated successfully',
-
-            profile_picture_url:
-                result.rows[0].profile_picture_url,
+            message: 'Profile picture removed successfully',
+            profile_picture_url: null,
         });
 
     } catch (error) {
-        console.error(
-            'PROFILE PICTURE UPDATE ERROR:',
-            error
-        );
+        console.error('Remove profile picture error:', error);
 
         return res.status(500).json({
-            error:
-                error.message ||
-                'Failed to update profile picture',
+            error: 'Failed to remove profile picture',
         });
     }
 };
@@ -564,43 +552,119 @@ export const updateProfilePicture = async (req, res) => {
 
 /*
  * PATCH /api/settings/preferences
+ *
+ * Only supplied fields are updated.
+ * Omitted fields retain their existing values.
+ */
+
+
+/*
+ * PATCH /api/settings/preferences
+ *
+ * Updates general and meeting preferences.
+ * Only supplied fields are updated.
+ * Omitted fields retain their existing values.
  */
 export const updatePreferences = async (req, res) => {
     try {
-        const {
-            notifications_enabled,
-            theme,
-            language,
-            timezone,
-        } = req.body;
+        const body = req.body || {};
 
-        const validThemes = [
-            'dark',
-            'light',
-            'system',
+        const allowedFields = [
+            'notifications_enabled',
+            'notification_badge',
+            'theme',
+            'language',
+            'timezone',
+            'date_format',
+            'meeting_reminders_enabled',
+            'meeting_reminder_minutes',
         ];
 
-        const validLanguages = [
-            'English',
-            'Sinhala',
-            'Tamil',
+        const has = (field) =>
+            Object.prototype.hasOwnProperty.call(body, field);
+
+        const booleanFields = [
+            'notifications_enabled',
+            'notification_badge',
+            'meeting_reminders_enabled',
         ];
 
-        if (
-            theme !== undefined &&
-            !validThemes.includes(theme)
-        ) {
+        const validThemes = ['dark', 'light', 'system'];
+        const validLanguages = ['English'];
+
+        const validTimezones = [
+            'Asia/Colombo',
+            'Asia/Kolkata',
+            'Asia/Dubai',
+            'UTC',
+        ];
+
+        const validDateFormats = [
+            'DD/MM/YYYY',
+            'YYYY-MM-DD',
+            'MM/DD/YYYY',
+        ];
+
+        const validReminderMinutes = [5, 10, 15, 30, 60];
+
+        const suppliedFields = allowedFields.filter(has);
+
+        if (suppliedFields.length === 0) {
+            return res.status(400).json({
+                error: 'No preference fields were supplied',
+            });
+        }
+
+        // Validate boolean preferences
+        for (const field of booleanFields) {
+            if (has(field) && typeof body[field] !== 'boolean') {
+                return res.status(400).json({
+                    error: `${field} must be true or false`,
+                });
+            }
+        }
+
+        // Validate theme
+        if (has('theme') && !validThemes.includes(body.theme)) {
             return res.status(400).json({
                 error: 'Invalid theme',
             });
         }
 
-        if (
-            language !== undefined &&
-            !validLanguages.includes(language)
-        ) {
+        // Validate language
+        if (has('language') && !validLanguages.includes(body.language)) {
             return res.status(400).json({
                 error: 'Invalid language',
+            });
+        }
+
+        // Validate timezone
+        if (has('timezone') && !validTimezones.includes(body.timezone)) {
+            return res.status(400).json({
+                error: 'Invalid timezone',
+            });
+        }
+
+        // Validate date format
+        if (
+            has('date_format') &&
+            !validDateFormats.includes(body.date_format)
+        ) {
+            return res.status(400).json({
+                error: 'Invalid date format',
+            });
+        }
+
+        // Validate meeting reminder timing
+        if (
+            has('meeting_reminder_minutes') &&
+            (
+                !Number.isInteger(body.meeting_reminder_minutes) ||
+                !validReminderMinutes.includes(body.meeting_reminder_minutes)
+            )
+        ) {
+            return res.status(400).json({
+                error: 'Reminder timing must be 5, 10, 15, 30 or 60 minutes',
             });
         }
 
@@ -610,48 +674,80 @@ export const updatePreferences = async (req, res) => {
                 role,
                 user_id,
                 notifications_enabled,
+                notification_badge,
                 theme,
                 language,
-                timezone
+                timezone,
+                date_format,
+                meeting_reminders_enabled,
+                meeting_reminder_minutes
             )
-            VALUES ($1, $2, $3, $4, $5, $6)
-
+            VALUES (
+                $1, $2,
+                COALESCE($3, TRUE),
+                COALESCE($4, TRUE),
+                COALESCE($5, 'dark'),
+                COALESCE($6, 'English'),
+                COALESCE($7, 'Asia/Colombo'),
+                COALESCE($8, 'DD/MM/YYYY'),
+                COALESCE($9, TRUE),
+                COALESCE($10, 15)
+            )
             ON CONFLICT (role, user_id)
             DO UPDATE SET
-
-                notifications_enabled =
-                    COALESCE(
-                        EXCLUDED.notifications_enabled,
-                        user_preferences.notifications_enabled
-                    ),
-
-                theme =
-                    COALESCE(
-                        EXCLUDED.theme,
-                        user_preferences.theme
-                    ),
-
-                language =
-                    COALESCE(
-                        EXCLUDED.language,
-                        user_preferences.language
-                    ),
-
-                timezone =
-                    COALESCE(
-                        EXCLUDED.timezone,
-                        user_preferences.timezone
-                    ),
-
-                updated_at = now()
+                notifications_enabled = COALESCE(
+                    $3,
+                    user_preferences.notifications_enabled
+                ),
+                notification_badge = COALESCE(
+                    $4,
+                    user_preferences.notification_badge
+                ),
+                theme = COALESCE(
+                    $5,
+                    user_preferences.theme
+                ),
+                language = COALESCE(
+                    $6,
+                    user_preferences.language
+                ),
+                timezone = COALESCE(
+                    $7,
+                    user_preferences.timezone
+                ),
+                date_format = COALESCE(
+                    $8,
+                    user_preferences.date_format
+                ),
+                meeting_reminders_enabled = COALESCE(
+                    $9,
+                    user_preferences.meeting_reminders_enabled
+                ),
+                meeting_reminder_minutes = COALESCE(
+                    $10,
+                    user_preferences.meeting_reminder_minutes
+                ),
+                updated_at = NOW()
             `,
             [
                 req.user.role,
                 req.user.userId,
-                notifications_enabled ?? true,
-                theme ?? 'dark',
-                language ?? 'English',
-                timezone ?? 'Asia/Colombo',
+                has('notifications_enabled')
+                    ? body.notifications_enabled
+                    : null,
+                has('notification_badge')
+                    ? body.notification_badge
+                    : null,
+                has('theme') ? body.theme : null,
+                has('language') ? body.language : null,
+                has('timezone') ? body.timezone : null,
+                has('date_format') ? body.date_format : null,
+                has('meeting_reminders_enabled')
+                    ? body.meeting_reminders_enabled
+                    : null,
+                has('meeting_reminder_minutes')
+                    ? body.meeting_reminder_minutes
+                    : null,
             ]
         );
 
@@ -659,39 +755,34 @@ export const updatePreferences = async (req, res) => {
             `
             SELECT
                 notifications_enabled,
+                notification_badge,
                 theme,
                 language,
-                timezone
+                timezone,
+                date_format,
+                meeting_reminders_enabled,
+                meeting_reminder_minutes
             FROM user_preferences
             WHERE role = $1
               AND user_id = $2
             `,
-            [
-                req.user.role,
-                req.user.userId,
-            ]
+            [req.user.role, req.user.userId]
         );
 
         return res.json({
-            message:
-                'Preferences updated successfully',
-
-            preferences:
-                result.rows[0],
+            message: 'Preferences updated successfully',
+            preferences: result.rows[0],
         });
 
     } catch (error) {
-        console.error(
-            'Update preferences error:',
-            error
-        );
+        console.error('Update preferences error:', error);
 
         return res.status(500).json({
-            error:
-                'Failed to update preferences',
+            error: 'Failed to update preferences',
         });
     }
 };
+
 
 
 /*
@@ -710,22 +801,28 @@ export const changePassword = async (req, res) => {
         const {
             currentPassword,
             newPassword,
-        } = req.body;
+        } = req.body || {};
 
         if (
+            typeof currentPassword !== 'string' ||
+            typeof newPassword !== 'string' ||
             !currentPassword ||
             !newPassword
         ) {
             return res.status(400).json({
-                error:
-                    'Current password and new password are required',
+                error: 'Current password and new password are required',
             });
         }
 
         if (newPassword.length < 8) {
             return res.status(400).json({
-                error:
-                    'New password must be at least 8 characters',
+                error: 'New password must be at least 8 characters',
+            });
+        }
+
+        if (currentPassword === newPassword) {
+            return res.status(400).json({
+                error: 'New password must be different from the current password',
             });
         }
 
@@ -744,24 +841,18 @@ export const changePassword = async (req, res) => {
             });
         }
 
-        const passwordMatches =
-            await bcrypt.compare(
-                currentPassword,
-                result.rows[0].password_hash
-            );
+        const passwordMatches = await bcrypt.compare(
+            currentPassword,
+            result.rows[0].password_hash
+        );
 
         if (!passwordMatches) {
             return res.status(401).json({
-                error:
-                    'Current password is incorrect',
+                error: 'Current password is incorrect',
             });
         }
 
-        const newHash =
-            await bcrypt.hash(
-                newPassword,
-                10
-            );
+        const newHash = await bcrypt.hash(newPassword, 10);
 
         await pool.query(
             `
@@ -769,26 +860,18 @@ export const changePassword = async (req, res) => {
             SET password_hash = $1
             WHERE ${config.idColumn} = $2
             `,
-            [
-                newHash,
-                req.user.userId,
-            ]
+            [newHash, req.user.userId]
         );
 
         return res.json({
-            message:
-                'Password changed successfully',
+            message: 'Password changed successfully',
         });
 
     } catch (error) {
-        console.error(
-            'Change password error:',
-            error
-        );
+        console.error('Change password error:', error);
 
         return res.status(500).json({
-            error:
-                'Failed to change password',
+            error: 'Failed to change password',
         });
     }
 };

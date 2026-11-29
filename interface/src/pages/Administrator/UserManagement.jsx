@@ -1,5 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
 import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
@@ -53,6 +54,164 @@ const closeButton =
 /* =========================================================
    COMPONENT
 ========================================================= */
+
+const CustomSelect = ({
+  value,
+  onChange,
+  options,
+  placeholder = 'Select an option',
+  disabled = false,
+}) => {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef(null);
+  const popupRef = useRef(null);
+
+  const [position, setPosition] = useState({
+    top: 0,
+    left: 0,
+    width: 0,
+    maxHeight: 260,
+  });
+
+  const selected = options.find(
+    (option) => String(option.value) === String(value)
+  );
+
+  const updatePosition = () => {
+    if (!triggerRef.current) return;
+
+    const rect = triggerRef.current.getBoundingClientRect();
+    const gap = 8;
+    const spaceBelow = window.innerHeight - rect.bottom - gap;
+    const spaceAbove = rect.top - gap;
+    const openAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
+
+    const maxHeight = Math.max(
+      80,
+      Math.min(260, openAbove ? spaceAbove : spaceBelow)
+    );
+
+    setPosition({
+      top: openAbove
+        ? Math.max(8, rect.top - maxHeight - gap)
+        : rect.bottom + gap,
+      left: rect.left,
+      width: rect.width,
+      maxHeight,
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleOutsideClick = (event) => {
+      if (
+        triggerRef.current?.contains(event.target) ||
+        popupRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+
+      setOpen(false);
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+
+    const handlePositionUpdate = () => updatePosition();
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handlePositionUpdate);
+    window.addEventListener('scroll', handlePositionUpdate, true);
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handlePositionUpdate);
+      window.removeEventListener('scroll', handlePositionUpdate, true);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          if (open) {
+            setOpen(false);
+          } else {
+            updatePosition();
+            setOpen(true);
+          }
+        }}
+        className={`${inputClass} flex items-center justify-between gap-3 text-left disabled:opacity-50`}
+      >
+        <span className="truncate">
+          {selected?.label || placeholder}
+        </span>
+
+        <ChevronDown
+          size={16}
+          className={`shrink-0 ${secondaryText} transition-transform ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open &&
+        createPortal(
+          <div
+            ref={popupRef}
+            role="listbox"
+            className="rounded-[18px] border border-[var(--border-color)] bg-[var(--surface-primary)] shadow-2xl p-1.5 overflow-y-auto"
+            style={{
+              position: 'fixed',
+              top: position.top,
+              left: position.left,
+              width: position.width,
+              maxHeight: position.maxHeight,
+              zIndex: 999999,
+            }}
+          >
+            {options.map((option) => {
+              const isSelected =
+                String(option.value) === String(value);
+
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    onChange(option.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left text-xs font-medium transition-colors ${
+                    isSelected
+                      ? 'bg-blue-500/10 text-blue-500'
+                      : 'text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                  }`}
+                >
+                  <span>{option.label}</span>
+                  {isSelected && (
+                    <Check size={15} className="shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
+    </>
+  );
+};
 
 const RolesAndPermissions = () => {
   const { accessToken } = useAuth();
@@ -1284,25 +1443,18 @@ const RolesAndPermissions = () => {
               <div>
                 <label className={labelClass}>User Role</label>
                 <div className="relative">
-                  <select
-                    value={userForm.role}
-                    onChange={(e) =>
-                      setUserForm((current) => ({
-                        ...current,
-                        role: e.target.value,
-                        department_id: '',
-                      }))
-                    }
-                    required
-                    disabled={addingUser}
-                    className={`${inputClass} appearance-none pr-10`}
-                  >
-                    {USER_ROLE_OPTIONS.map((role) => (
-                      <option key={role.value} value={role.value}>
-                        {role.label}
-                      </option>
-                    ))}
-                  </select>
+                  <CustomSelect
+  value={userForm.role}
+  onChange={(value) =>
+    setUserForm((current) => ({
+      ...current,
+      role: value,
+      department_id: '',
+    }))
+  }
+  options={USER_ROLE_OPTIONS}
+  disabled={addingUser}
+/>
 
                   <ChevronDown className={`absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 ${secondaryText} pointer-events-none`} />
                 </div>
@@ -1312,27 +1464,17 @@ const RolesAndPermissions = () => {
                 <div>
                   <label className={labelClass}>Department</label>
                   <div className="relative">
-                    <select
-                      value={userForm.department_id}
-                      onChange={(e) =>
-                        setUserForm((current) => ({
-                          ...current,
-                          department_id: e.target.value,
-                        }))
-                      }
-                      required
-                      disabled={addingUser}
-                      className={`${inputClass} appearance-none pr-10`}
-                    >
-                      {USER_DEPARTMENT_OPTIONS.map((department) => (
-                        <option
-                          key={department.value}
-                          value={department.value}
-                        >
-                          {department.label}
-                        </option>
-                      ))}
-                    </select>
+                   <CustomSelect
+  value={userForm.department_id}
+  onChange={(value) =>
+    setUserForm((current) => ({
+      ...current,
+      department_id: value,
+    }))
+  }
+  options={USER_DEPARTMENT_OPTIONS}
+  disabled={addingUser}
+/>
 
                     <ChevronDown className={`absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 ${secondaryText} pointer-events-none`} />
                   </div>
@@ -1584,23 +1726,15 @@ const RolesAndPermissions = () => {
               <label className={labelClass}>Department</label>
 
               <div className="relative">
-                <select
-                  value={selectedDepartment}
-                  onChange={(e) => setSelectedDepartment(e.target.value)}
-                  disabled={promotingHOD}
-                  className={`${inputClass} appearance-none pr-10`}
-                >
-                  <option value="">Select department</option>
-
-                  {DEPARTMENTS.map((department) => (
-                    <option
-                      key={department.value}
-                      value={department.value}
-                    >
-                      {department.label}
-                    </option>
-                  ))}
-                </select>
+               <CustomSelect
+  value={selectedDepartment}
+  onChange={setSelectedDepartment}
+  options={[
+    { value: '', label: 'Select department' },
+    ...DEPARTMENTS,
+  ]}
+  disabled={promotingHOD}
+/>
 
                 <ChevronDown className={`absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 ${secondaryText} pointer-events-none`} />
               </div>

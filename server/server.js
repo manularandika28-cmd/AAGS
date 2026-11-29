@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { startMeetingReminderJob } from './jobs/meetingReminderJob.js';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -12,6 +13,8 @@ import lecturerRoutes from './routes/lecturerRoutes.js';
 import deanRoutes from './routes/deanRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import supportRoutes from './routes/supportRoutes.js';
+import googleCalendarRoutes from './routes/googleCalendarRoutes.js';
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -59,6 +62,10 @@ app.use('/api/dean', deanRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/hod', hodRoutes);
+app.use('/api/support', supportRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/calendar/google', googleCalendarRoutes);
+startMeetingReminderJob();
 
 // Start the server
 app.listen(port, '0.0.0.0', () => {
