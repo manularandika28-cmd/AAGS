@@ -1,4 +1,5 @@
 import { pool } from '../db.js';
+import { syncMeetingToGoogleCalendars } from '../services/googleCalendarService.js';
 const checkAttendanceAlert = async (studentId, courseId) => {
     const attendanceSummary = await pool.query(
         `SELECT
@@ -540,12 +541,83 @@ export const getLecturerMeetings = async (req, res) => {
         });
     }
 };
+
+
 export const approveMeetingRequest = async (req, res) => {
+     console.log('>>> APPROVE MEETING CONTROLLER REACHED <<<');
+    let client;
+    let transactionStarted = false;
+
     try {
+        client = await pool.connect();
+
         const { requestId } = req.params;
         const lecturerId = req.user.userId;
 
-        const result = await pool.query(
+        await client.query('BEGIN');
+        transactionStarted = true;
+
+        // Serialize meeting approvals for this lecturer.
+        await client.query(
+            'SELECT pg_advisory_xact_lock($1::integer, 1)',
+            [lecturerId]
+        );
+
+        // 1. Verify pending meeting request.
+        const requestResult = await client.query(
+            `SELECT *
+             FROM meeting_requests
+             WHERE request_id = $1
+               AND lecturer_id = $2
+               AND status = 'pending'
+             FOR UPDATE`,
+            [requestId, lecturerId]
+        );
+
+        if (requestResult.rows.length === 0) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
+
+            return res.status(404).json({
+                error: 'Pending meeting request not found'
+            });
+        }
+
+        const meeting = requestResult.rows[0];
+
+        // 2. Check lecturer availability.
+        const availabilityCheck = await client.query(
+            `SELECT request_id
+             FROM meeting_requests
+             WHERE lecturer_id = $1
+               AND status = 'confirmed'
+               AND request_id != $2
+               AND confirmed_date IS NOT NULL
+               AND confirmed_time IS NOT NULL
+               AND (confirmed_date + confirmed_time)
+                    < ($3::date + $4::time + INTERVAL '30 minutes')
+               AND (confirmed_date + confirmed_time + INTERVAL '30 minutes')
+                    > ($3::date + $4::time)
+             LIMIT 1`,
+            [
+                lecturerId,
+                requestId,
+                meeting.preferred_date,
+                meeting.preferred_time
+            ]
+        );
+
+        if (availabilityCheck.rows.length > 0) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
+
+            return res.status(409).json({
+                error: 'This time slot overlaps with another confirmed meeting.'
+            });
+        }
+
+        // 3. Confirm the meeting.
+        const result = await client.query(
             `UPDATE meeting_requests
              SET status = 'confirmed',
                  response = 'Meeting request approved.',
@@ -557,35 +629,12 @@ export const approveMeetingRequest = async (req, res) => {
              RETURNING *`,
             [requestId, lecturerId]
         );
-        const availabilityCheck = await pool.query(
-    `SELECT request_id
-     FROM meeting_requests
-     WHERE lecturer_id = $1
-       AND status = 'confirmed'
-       AND confirmed_date = (
-           SELECT preferred_date
-           FROM meeting_requests
-           WHERE request_id = $2
-       )
-       AND confirmed_time = (
-           SELECT preferred_time
-           FROM meeting_requests
-           WHERE request_id = $2
-       )
-       AND request_id != $2`,
-    [lecturerId, requestId]
-);
 
-if (availabilityCheck.rows.length > 0) {
-    return res.status(409).json({
-        error: 'This time slot is already booked.'
-    });
-}
-const notificationResult = await pool.query(
+        // 4. Create student notification.
+        const notificationResult = await client.query(
     `INSERT INTO notifications
-        (title, message, delivery_status, created_at)
-     VALUES
-        ($1, $2, 'delivered', NOW())
+        (title, message)
+     VALUES ($1, $2)
      RETURNING notification_id`,
     [
         'Meeting Confirmed',
@@ -593,24 +642,28 @@ const notificationResult = await pool.query(
     ]
 );
 
-const notificationId =
-    notificationResult.rows[0].notification_id;
+        const notificationId =
+            notificationResult.rows[0].notification_id;
 
-await pool.query(
-    `INSERT INTO notification_students
-        (notification_id, student_id,received_at, is_read)
-     VALUES
-        ($1, $2, NOW(), false)`,
-    [
-        notificationId,
-        result.rows[0].student_id
-    ]
-);
+        await client.query(
+            `INSERT INTO notification_students
+                (notification_id, student_id, received_at, is_read)
+             VALUES ($1, $2, NOW(), false)`,
+            [notificationId, meeting.student_id]
+        );
 
-        if (result.rows.length === 0) {
-            return res.status(404).json({
-                error: 'Pending meeting request not found'
-            });
+        // 5. Commit AAGS meeting confirmation.
+        await client.query('COMMIT');
+        transactionStarted = false;
+
+        // 6. Synchronize Google Calendars independently.
+        try {
+            await syncMeetingToGoogleCalendars(requestId);
+        } catch (syncError) {
+            console.error(
+                'Google Calendar synchronization failed:',
+                syncError
+            );
         }
 
         return res.status(200).json({
@@ -619,13 +672,33 @@ await pool.query(
         });
 
     } catch (error) {
-        console.error('Approve meeting error:', error);
+        if (transactionStarted && client) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                console.error('Meeting rollback error:', rollbackError);
+            }
+        }
+
+        console.error('Approve meeting error:', {
+            message: error.message,
+            code: error.code,
+            detail: error.detail,
+            stack: error.stack
+        });
 
         return res.status(500).json({
             error: 'Internal server error'
         });
+
+    } finally {
+        if (client) {
+            client.release();
+        }
     }
 };
+
+
 export const declineMeetingRequest = async (req, res) => {
     try {
         const { requestId } = req.params;
@@ -728,9 +801,9 @@ export const proposeMeetingAlternative = async (req, res) => {
         // Create notification for the student
         const notificationResult = await pool.query(
             `INSERT INTO notifications
-                (title, message, delivery_status, created_at)
-             VALUES
-                ($1, $2, 'delivered', NOW())
+    (title, message)
+VALUES ($1, $2)
+RETURNING notification_id
              RETURNING notification_id`,
             [
                 'Alternative Meeting Time',

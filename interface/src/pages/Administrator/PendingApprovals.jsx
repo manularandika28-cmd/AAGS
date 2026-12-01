@@ -92,44 +92,49 @@ const PendingApprovals = () => {
       <Sidenavbar />
 
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+
+  <Topnavbar />
         <main className="p-8 max-w-7xl w-full mx-auto space-y-6 flex-1">
 
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-extrabold text-white tracking-tight">
-                Pending Approvals
-              </h1>
-              <p className="text-sm text-white/70 mt-1 font-medium">
-                Review and approve new self-registered accounts.
-              </p>
+              <h1 className="text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+  Pending Approvals
+</h1>
+<p className="text-sm text-[var(--text-secondary)] mt-1 font-medium">
+  Review and approve new self-registered accounts.
+</p>
             </div>
 
             <button
-              onClick={fetchPending}
-              className="flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-800 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Refresh
-            </button>
+  onClick={fetchPending}
+  disabled={loading}
+ className="flex items-center gap-2 bg-[var(--surface-primary)] text-[var(--text-primary)] px-4 py-2.5 rounded-[18px] text-xs font-bold border border-transparent dark:border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.12),0_3px_8px_rgba(0,0,0,0.10)] transition-all duration-200 hover:!bg-emerald-600 hover:!text-white hover:!border-emerald-600 hover:shadow-md disabled:opacity-50"
+>
+  <RefreshCw
+    className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
+  />
+  Refresh
+</button>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+         <div className="panel rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                   <Clock className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="font-bold text-base text-slate-900">
+                  <h2 className="font-bold text-base text-[var(--text-primary)]">
                     Awaiting Review
                   </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                     Students and Lecturers who self-registered.
                   </p>
                 </div>
               </div>
 
-              <span className="bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-full">
+              <span className="bg-amber-500/10 text-amber-500 border border-amber-500/20 text-[10px] font-bold px-2.5 py-1 rounded-full">
                 {pendingUsers.length} Pending
               </span>
             </div>
@@ -156,10 +161,10 @@ const PendingApprovals = () => {
                 {pendingUsers.map((u) => (
                   <div
                     key={`${u.role}-${u.id}`}
-                    className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50"
+                    className="flex items-center justify-between p-4 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] transition-colors"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-500">
+                      <div className="w-9 h-9 rounded-full bg-[var(--surface-primary)] flex items-center justify-center text-[var(--text-secondary)]">
                         {u.role === 'Student' ? (
                           <GraduationCap className="w-4 h-4" />
                         ) : (
@@ -168,15 +173,15 @@ const PendingApprovals = () => {
                       </div>
 
                       <div>
-                        <p className="text-sm font-bold text-slate-900">
+                        <p className="text-sm font-bold text-[var(--text-primary)]">
                           {u.name}
                         </p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-[var(--text-secondary)]">
                           {u.email}
                         </p>
                       </div>
 
-                      <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600">
+                      <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--surface-primary)] text-[var(--text-secondary)]">
                         {u.role}
                       </span>
                     </div>
@@ -185,7 +190,7 @@ const PendingApprovals = () => {
                       <button
                         onClick={() => handleReject(u.role, u.id)}
                         disabled={processingId === u.id}
-                        className="flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-slate-600 px-3 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-[14px] bg-rose-500/10 text-rose-600 border border-rose-500/30 hover:bg-rose-500 hover:text-white hover:border-rose-500 text-xs font-bold transition-colors disabled:opacity-50"
                       >
                         <UserX className="w-3.5 h-3.5" />
                         Reject

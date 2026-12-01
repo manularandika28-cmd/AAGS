@@ -1,6 +1,13 @@
+
 import multer from 'multer';
 
 const storage = multer.memoryStorage();
+
+const allowedMimeTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+];
 
 export const uploadProfilePicture = multer({
     storage,
@@ -10,10 +17,12 @@ export const uploadProfilePicture = multer({
     },
 
     fileFilter: (req, file, cb) => {
-        if (file.mimetype.startsWith('image/')) {
-            cb(null, true);
-        } else {
-            cb(new Error('Only image files are allowed'));
+        if (allowedMimeTypes.includes(file.mimetype)) {
+            return cb(null, true);
         }
+
+        cb(
+            new Error('Only JPEG, PNG and WebP images are allowed')
+        );
     },
 });

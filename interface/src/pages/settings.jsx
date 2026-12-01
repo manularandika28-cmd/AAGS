@@ -1,70 +1,133 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    User,
-    Shield,
-    Bell,
-    Palette,
-    Globe,
-    GraduationCap,
-    CalendarDays,
-    Lock,
-    Database,
-    HelpCircle,
-    Info,
-    LogOut,
-    Pencil,
-    Save,
-    X,
-    Check,
-    Eye,
-    EyeOff,
-    Monitor,
-    Moon,
-    Sun,
-    ChevronRight,
-    BookOpen,
-    Building2,
-    Mail,
-    Clock,
-    KeyRound,
+    User, Shield, Bell, Palette, Globe, GraduationCap,
+    CalendarDays, Lock, Database, HelpCircle, Info,
+    LogOut, Pencil, Save, X, Check, Eye, EyeOff, ChevronDown,
+    Monitor, Moon, Sun, ChevronRight, BookOpen,
+    Building2, Clock, KeyRound, Camera,
+    Laptop, Calendar, ShieldCheck,
+    AlertCircle, Loader2, ArrowLeft, Download, RefreshCw, Settings as SettingsIcon,
+    Trash2,
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import Topnavbar from '../components/Topnavbar';
+import * as XLSX from 'xlsx';
 
 const API_BASE = 'http://localhost:3000/api';
+
+const DEFAULT_PREFERENCES = {
+    notifications_enabled: true,
+    notification_badge: true,
+    theme: 'dark',
+    language: 'English',
+    timezone: 'Asia/Colombo',
+    date_format: 'DD/MM/YYYY',
+    meeting_reminders_enabled: true,
+    meeting_reminder_minutes: 15,
+};
+
+const SECTIONS = [
+    { id: 'profile', label: 'My profile', group: 'Account', icon: User },
+    { id: 'security', label: 'Password & security', group: 'Account', icon: Shield },
+    { id: 'notifications', label: 'Notifications', group: 'Preferences', icon: Bell },
+    { id: 'appearance', label: 'Appearance', group: 'Preferences', icon: Palette },
+    { id: 'regional', label: 'Language & region', group: 'Preferences', icon: Globe },
+    { id: 'accessibility', label: 'Accessibility', group: 'Preferences', icon: Eye },
+    { id: 'academic', label: 'Academic information', group: 'Information', icon: GraduationCap, roles: ['Student', 'Lecturer', 'HOD', 'Dean'] },
+    { id: 'meetings', label: 'Meetings', group: 'Information', icon: CalendarDays },
+    { id: 'privacy', label: 'Privacy', group: 'Information', icon: Lock },
+    { id: 'data', label: 'Your data', group: 'Information', icon: Database },
+    { id: 'help', label: 'Help & support', group: 'Support', icon: HelpCircle },
+    { id: 'about', label: 'About AAGS', group: 'Support', icon: Info },
+];
+
+const readResponse = async (response) => {
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.error || data.message || 'The request could not be completed.');
+    }
+
+    return data;
+};
+
+const applyTheme = (theme) => {
+    const root = document.documentElement;
+    const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+    const effectiveTheme = theme === 'system'
+        ? (systemDark ? 'dark' : 'light')
+        : theme;
+
+    root.dataset.theme = effectiveTheme;
+    root.classList.toggle('light', effectiveTheme === 'light');
+    localStorage.setItem('aags-theme', theme);
+
+    return effectiveTheme;
+};
+
+const applyAccessibilityToDom = (largeText, reduceMotion) => {
+    const root = document.documentElement;
+    root.dataset.largeText = String(largeText);
+    root.dataset.reduceMotion = String(reduceMotion);
+    root.classList.toggle('aags-large-text', largeText);
+    root.classList.toggle('aags-reduce-motion', reduceMotion);
+};
+
+const formatDate = (value, format = 'DD/MM/YYYY', timezone = 'Asia/Colombo') => {
+    if (!value) return '—';
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+
+    try {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: timezone,
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+        }).formatToParts(date);
+
+        const day = parts.find((part) => part.type === 'day')?.value;
+        const month = parts.find((part) => part.type === 'month')?.value;
+        const year = parts.find((part) => part.type === 'year')?.value;
+
+        if (format === 'YYYY-MM-DD') return `${year}-${month}-${day}`;
+        if (format === 'MM/DD/YYYY') return `${month}/${day}/${year}`;
+
+        return `${day}/${month}/${year}`;
+    } catch {
+    return '—';
+}
+};
 
 const Settings = () => {
     const {
         user,
         accessToken,
         logout,
+        updateUser,
     } = useAuth();
 
     const navigate = useNavigate();
 
     const [activeSection, setActiveSection] = useState('profile');
-
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
 
     const [editMode, setEditMode] = useState(false);
-
     const [editName, setEditName] = useState('');
     const [editEmail, setEditEmail] = useState('');
+    const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
 
     const [savingProfile, setSavingProfile] = useState(false);
+    const [removingPhoto, setRemovingPhoto] = useState(false);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    const [savingPrefKeys, setSavingPrefKeys] = useState([]);
+    const [changingPassword, setChangingPassword] = useState(false);
 
-    const [preferences, setPreferences] = useState({
-        notifications_enabled: true,
-        notification_badge: true,
-        theme: 'dark',
-        language: 'English',
-        timezone: 'Asia/Colombo',
-        date_format: 'DD/MM/YYYY',
-    });
+    const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
 
     const [passwordForm, setPasswordForm] = useState({
         currentPassword: '',
@@ -75,156 +138,127 @@ const Settings = () => {
     const [showCurrentPassword, setShowCurrentPassword] = useState(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
 
-    const [message, setMessage] = useState('');
-    const [error, setError] = useState('');
+    const [largeText, setLargeText] = useState(
+        () => localStorage.getItem('aags_large_text') === 'true'
+    );
+    const [reduceMotion, setReduceMotion] = useState(
+        () => localStorage.getItem('aags_reduce_motion') === 'true'
+    );
 
-    const sections = [
-        {
-            id: 'profile',
-            label: 'Profile',
-            icon: User,
-        },
-        {
-            id: 'security',
-            label: 'Security',
-            icon: Shield,
-        },
-        {
-            id: 'notifications',
-            label: 'Notifications',
-            icon: Bell,
-        },
-        {
-            id: 'appearance',
-            label: 'Appearance',
-            icon: Palette,
-        },
-        {
-            id: 'regional',
-            label: 'Regional',
-            icon: Globe,
-        },
-        {
-            id: 'academic',
-            label: 'Academic Information',
-            icon: GraduationCap,
-            roles: ['Student', 'Lecturer', 'HOD', 'Dean'],
-        },
-        {
-            id: 'meetings',
-            label: 'Meetings',
-            icon: CalendarDays,
-        },
-        {
-            id: 'privacy',
-            label: 'Privacy',
-            icon: Lock,
-        },
-        {
-            id: 'accessibility',
-            label: 'Accessibility',
-            icon: Eye,
-        },
-        {
-            id: 'data',
-            label: 'My Data',
-            icon: Database,
-        },
-        {
-            id: 'help',
-            label: 'Help & Support',
-            icon: HelpCircle,
-        },
-        {
-            id: 'about',
-            label: 'About AAGS',
-            icon: Info,
-        },
-    ];
+    const [notice, setNotice] = useState(null);
+    const [loggingOut, setLoggingOut] = useState(false);
 
-    const visibleSections = useMemo(() => {
-        return sections.filter(
-            (section) =>
-                !section.roles ||
-                section.roles.includes(user?.role)
-        );
-    }, [user?.role]);
+    useEffect(() => {
+        applyAccessibilityToDom(largeText, reduceMotion);
+    }, [largeText, reduceMotion]);
 
-    /* =========================================================
-       FETCH PROFILE
-    ========================================================= */
+    const visibleSections = useMemo(
+        () => SECTIONS.filter(
+            (section) => !section.roles || section.roles.includes(user?.role)
+        ),
+        [user?.role]
+    );
 
-    const fetchProfile = async () => {
-        if (!accessToken) return;
+    const activeItem = visibleSections.find((item) => item.id === activeSection);
+
+    const showNotice = useCallback((type, message) => {
+        setNotice({ type, message });
+    }, []);
+    
+    const getFallbackRoute = (role) => {
+    const routes = {
+        Admin: '/admin/dashboard',
+        HOD: '/hod/dashboard',
+        Student: '/student/dashboard',
+        Dean: '/dean/dashboard',
+        Lecturer: '/lecturer/dashboard',
+        'Medical Officer': '/medical-officer/dashboard',
+    };
+    return routes[role] || '/';
+};
+
+const handleBack = () => {
+    const canGoBack = typeof window.history.state?.idx === 'number' && window.history.state.idx > 0;
+    if (canGoBack) {
+        navigate(-1);
+    } else {
+        navigate(getFallbackRoute(displayProfile?.role || user?.role));
+    }
+};
+    const clearNotice = useCallback(() => setNotice(null), []);
+
+    const fetchProfile = useCallback(async () => {
+        if (!accessToken) {
+            setLoading(false);
+            return;
+        }
 
         try {
             setLoading(true);
-            setError('');
+            clearNotice();
 
-            const response = await fetch(
-                `${API_BASE}/settings/profile`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${accessToken}`,
-                    },
-                }
-            );
+            const response = await fetch(`${API_BASE}/settings/profile`, {
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
 
-            const data = await response.json();
+            const data = await readResponse(response);
 
-            if (!response.ok) {
-                throw new Error(
-                    data.error || 'Failed to load profile'
-                );
-            }
+            const loadedProfile = {
+                ...data,
+                profile_picture_url: data.profile_picture_url
+                    ? `${data.profile_picture_url}${data.profile_picture_url.includes('?') ? '&' : '?'}v=${Date.now()}`
+                    : null,
+            };
 
-            setProfile({
-    ...data,
-    profile_picture_url: data.profile_picture_url
-        ? `${data.profile_picture_url}?v=${Date.now()}`
-        : null,
-});
-
+            setProfile(loadedProfile);
             setEditName(data.name || '');
             setEditEmail(data.email || '');
 
-            if (data.preferences) {
-                setPreferences((prev) => ({
-                    ...prev,
-                    ...data.preferences,
-                }));
-            }
+          const loadedPreferences = {
+    ...DEFAULT_PREFERENCES,
+    ...(data.preferences || {}),
+    language: 'English',
+};
 
-        } catch (err) {
-            setError(err.message);
+            setPreferences(loadedPreferences);
+            applyTheme(loadedPreferences.theme);
+        } catch (error) {
+            showNotice('error', error.message);
         } finally {
             setLoading(false);
         }
-    };
+    }, [accessToken, clearNotice, showNotice]);
 
     useEffect(() => {
         fetchProfile();
-    }, [accessToken]);
+    }, [fetchProfile]);
 
-    /* =========================================================
-       PROFILE PICTURE
-    ========================================================= */
+    useEffect(() => {
+        if (preferences.theme !== 'system') return;
+
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        const handleSystemThemeChange = () => applyTheme('system');
+
+        media.addEventListener?.('change', handleSystemThemeChange);
+        return () => media.removeEventListener?.('change', handleSystemThemeChange);
+    }, [preferences.theme]);
 
     const uploadProfilePicture = async (file) => {
         if (!file) return;
 
-        setError('');
-        setMessage('');
+        clearNotice();
+        setConfirmRemovePhoto(false);
 
-        if (!file.type.startsWith('image/')) {
-            setError('Please select an image file.');
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+            showNotice('error', 'Choose a JPEG, PNG or WebP image.');
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
-            setError(
-                'Profile picture must be smaller than 5 MB.'
-            );
+            showNotice('error', 'The profile picture must be 5 MB or smaller.');
             return;
         }
 
@@ -232,2071 +266,2036 @@ const Settings = () => {
             setUploadingPhoto(true);
 
             const formData = new FormData();
+            formData.append('profilePicture', file);
 
-            formData.append(
-                'profilePicture',
-                file
-            );
+            const response = await fetch(`${API_BASE}/settings/profile-picture`, {
+                method: 'PATCH',
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: formData,
+            });
 
-            const response = await fetch(
-                `${API_BASE}/settings/profile-picture`,
-                {
-                    method: 'PATCH',
-                    headers: {
-                        Authorization: `Bearer ${accessToken}`,
-                    },
-                    body: formData,
-                }
-            );
+            const data = await readResponse(response);
+            const freshImageUrl = `${data.profile_picture_url}${data.profile_picture_url.includes('?') ? '&' : '?'}v=${Date.now()}`;
 
-            const data = await response.json();
+            setProfile((previous) => ({
+                ...previous,
+                profile_picture_url: freshImageUrl,
+            }));
 
-            if (!response.ok) {
-                throw new Error(
-                    data.error ||
-                    'Failed to upload profile picture'
-                );
-            }
-
-            const imageUrl = `${data.profile_picture_url}?v=${Date.now()}`;
-
-const freshImageUrl =
-    `${data.profile_picture_url}?v=${Date.now()}`;
-
-setProfile((prev) => ({
-    ...prev,
-    profile_picture_url: freshImageUrl,
-}));
-
-            setMessage(
-                'Profile picture updated successfully.'
-            );
-
-        } catch (err) {
-            setError(err.message);
+            updateUser({ profile_picture_url: freshImageUrl });
+            showNotice('success', 'Your profile picture has been updated.');
+        } catch (error) {
+            showNotice('error', error.message);
         } finally {
             setUploadingPhoto(false);
         }
     };
 
-    /* =========================================================
-       SAVE PROFILE
-    ========================================================= */
+    const removeProfilePicture = async () => {
+        if (!profile?.profile_picture_url || removingPhoto) return;
+
+        try {
+            setRemovingPhoto(true);
+            clearNotice();
+
+            const response = await fetch(`${API_BASE}/settings/profile-picture`, {
+                method: 'DELETE',
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            const data = await readResponse(response);
+
+            setProfile((previous) => ({
+                ...previous,
+                profile_picture_url: null,
+            }));
+
+            updateUser({ profile_picture_url: null });
+            setConfirmRemovePhoto(false);
+            showNotice('success', data.message || 'Profile picture removed successfully.');
+        } catch (error) {
+            showNotice('error', error.message);
+        } finally {
+            setRemovingPhoto(false);
+        }
+    };
+
+    const startProfileEditing = () => {
+        setEditName(profile?.name || '');
+        setEditEmail(profile?.email || '');
+        setEditMode(true);
+        clearNotice();
+    };
+
+    const cancelProfileEditing = () => {
+        setEditName(profile?.name || '');
+        setEditEmail(profile?.email || '');
+        setEditMode(false);
+        clearNotice();
+    };
 
     const saveProfile = async () => {
-        if (!editName.trim()) {
-            setError('Name cannot be empty.');
+        const name = editName.trim();
+        const email = editEmail.trim().toLowerCase();
+
+        if (!name) {
+            showNotice('error', 'Please enter your name.');
             return;
         }
 
-        if (!editEmail.trim()) {
-            setError('Email cannot be empty.');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showNotice('error', 'Please enter a valid email address.');
             return;
         }
 
         try {
             setSavingProfile(true);
-            setError('');
-            setMessage('');
+            clearNotice();
 
-            const response = await fetch(
-                `${API_BASE}/settings/profile`,
-                {
-                    method: 'PATCH',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${accessToken}`,
-                    },
-                    body: JSON.stringify({
-                        name: editName.trim(),
-                        email: editEmail.trim(),
-                    }),
-                }
-            );
+            const response = await fetch(`${API_BASE}/settings/profile`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({ name, email }),
+            });
 
-            const data = await response.json();
+            const data = await readResponse(response);
 
-            if (!response.ok) {
-                throw new Error(
-                    data.error ||
-                    'Failed to update profile'
-                );
-            }
-
-            setProfile((prev) => ({
-                ...prev,
+            setProfile((previous) => ({
+                ...previous,
                 ...data.profile,
             }));
 
+            updateUser({
+                name: data.profile.name,
+                email: data.profile.email,
+            });
+
             setEditMode(false);
-
-            setMessage(
-                'Profile updated successfully.'
-            );
-
-        } catch (err) {
-            setError(err.message);
+            showNotice('success', 'Your profile details have been saved.');
+        } catch (error) {
+            showNotice('error', error.message);
         } finally {
             setSavingProfile(false);
         }
     };
 
-    /* =========================================================
-       SAVE PREFERENCES
-    ========================================================= */
-
     const savePreferences = async (changes) => {
-        const updated = {
-            ...preferences,
-            ...changes,
-        };
+        const keys = Object.keys(changes);
+        const previousSnapshot = preferences;
 
-        setPreferences(updated);
+        setSavingPrefKeys((prev) => [...new Set([...prev, ...keys])]);
+        setPreferences((prev) => ({ ...prev, ...changes }));
+        clearNotice();
+
+        if (changes.theme) {
+            applyTheme(changes.theme);
+        }
 
         try {
-            setError('');
+            const response = await fetch(`${API_BASE}/settings/preferences`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify(changes),
+            });
 
-            const response = await fetch(
-                `${API_BASE}/settings/preferences`,
-                {
-                    method: 'PATCH',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${accessToken}`,
-                    },
-                    body: JSON.stringify(updated),
-                }
-            );
+            const data = await readResponse(response);
 
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.error ||
-                    'Failed to update preferences'
-                );
-            }
-
-            if (data.preferences) {
-                setPreferences((prev) => ({
+            setPreferences((prev) => {
+                const merged = {
                     ...prev,
-                    ...data.preferences,
-                }));
-            }
+                    ...(data.preferences || {}),
+                };
+                if (changes.theme) {
+                    applyTheme(merged.theme);
+                }
+                return merged;
+            });
 
-            setMessage('Preference saved.');
-
-        } catch (err) {
-            setError(err.message);
+            showNotice('success', 'Preference saved.');
+        } catch (error) {
+            setPreferences((prev) => {
+                const rolledBack = { ...prev };
+                keys.forEach((key) => {
+                    rolledBack[key] = previousSnapshot[key];
+                });
+                if (changes.theme) {
+                    applyTheme(previousSnapshot.theme);
+                }
+                return rolledBack;
+            });
+            showNotice('error', error.message);
+        } finally {
+            setSavingPrefKeys((prev) => prev.filter((k) => !keys.includes(k)));
         }
     };
 
-    /* =========================================================
-       CHANGE PASSWORD
-    ========================================================= */
-
     const changePassword = async () => {
-        setError('');
-        setMessage('');
+        clearNotice();
+        const { currentPassword, newPassword, confirmPassword } = passwordForm;
 
-        if (
-            !passwordForm.currentPassword ||
-            !passwordForm.newPassword ||
-            !passwordForm.confirmPassword
-        ) {
-            setError(
-                'Please fill in all password fields.'
-            );
+        if (!currentPassword || !newPassword || !confirmPassword) {
+            showNotice('error', 'Complete all three password fields.');
             return;
         }
 
-        if (
-            passwordForm.newPassword !==
-            passwordForm.confirmPassword
-        ) {
-            setError(
-                'New passwords do not match.'
-            );
+        if (newPassword.length < 8) {
+            showNotice('error', 'Your new password must contain at least 8 characters.');
             return;
         }
 
-        if (
-            passwordForm.newPassword.length < 8
-        ) {
-            setError(
-                'New password must be at least 8 characters.'
-            );
+        if (newPassword !== confirmPassword) {
+            showNotice('error', 'The new password and confirmation do not match.');
+            return;
+        }
+
+        if (newPassword === currentPassword) {
+            showNotice('error', 'Your new password must be different from your current password.');
             return;
         }
 
         try {
-            const response = await fetch(
-                `${API_BASE}/settings/password`,
-                {
-                    method: 'PATCH',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${accessToken}`,
-                    },
-                    body: JSON.stringify({
-                        currentPassword:
-                            passwordForm.currentPassword,
-                        newPassword:
-                            passwordForm.newPassword,
-                    }),
-                }
-            );
+            setChangingPassword(true);
 
-            const data = await response.json();
+            const response = await fetch(`${API_BASE}/settings/password`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({ currentPassword, newPassword }),
+            });
 
-            if (!response.ok) {
-                throw new Error(
-                    data.error ||
-                    'Failed to change password'
-                );
-            }
+            const data = await readResponse(response);
 
             setPasswordForm({
                 currentPassword: '',
                 newPassword: '',
                 confirmPassword: '',
             });
+            setShowCurrentPassword(false);
+            setShowNewPassword(false);
 
-            setMessage(
-                'Password changed successfully.'
-            );
-
-        } catch (err) {
-            setError(err.message);
+            showNotice('success', data.message || 'Your password has been changed.');
+        } catch (error) {
+            showNotice('error', error.message);
+        } finally {
+            setChangingPassword(false);
         }
     };
 
-    /* =========================================================
-       LOGOUT
-    ========================================================= */
+    const updateAccessibility = (key, value) => {
+        if (key === 'largeText') {
+            setLargeText(value);
+            localStorage.setItem('aags_large_text', String(value));
+            applyAccessibilityToDom(value, reduceMotion);
+        }
+
+        if (key === 'reduceMotion') {
+            setReduceMotion(value);
+            localStorage.setItem('aags_reduce_motion', String(value));
+            applyAccessibilityToDom(largeText, value);
+        }
+
+        window.dispatchEvent(new Event('aags-preferences-changed'));
+    };
 
     const handleLogout = async () => {
-        await logout();
-        navigate('/Login');
+        if (loggingOut) return;
+
+        try {
+            setLoggingOut(true);
+            await logout();
+            navigate('/Login');
+        } finally {
+            setLoggingOut(false);
+        }
     };
 
-    /* =========================================================
-       INITIALS
-    ========================================================= */
+    const getInitials = (name = '') => name
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join('')
+        .toUpperCase();
 
-    const getInitials = (name = '') => {
-        return name
-            .split(' ')
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((part) => part[0])
-            .join('')
-            .toUpperCase();
-    };
+    if (!user) return null;
 
-    if (!user) {
-        return null;
+    const exportUserData = () => {
+    try {
+        if (!profile) {
+            showNotice('error', 'Your account data is not available for export.');
+            return;
+        }
+
+        const workbook = XLSX.utils.book_new();
+
+        // Account information
+        const accountData = [
+            { Field: 'User ID', Value: profile.user_id || '' },
+            { Field: 'Full Name', Value: profile.name || '' },
+            { Field: 'Email Address', Value: profile.email || '' },
+            { Field: 'Role', Value: profile.role || '' },
+            { Field: 'Department', Value: profile.department_name || '' },
+            { Field: 'Department ID', Value: profile.department_id || '' },
+            { Field: 'Academic Level', Value: profile.academic_level || '' },
+            { Field: 'Current Semester', Value: profile.current_semester || '' },
+            { Field: 'Account Status', Value: profile.is_active ? 'Active' : 'Inactive' },
+            { Field: 'Account Created', Value: profile.created_at || '' },
+            { Field: 'Profile Picture URL', Value: profile.profile_picture_url || '' },
+            { Field: 'Exported At', Value: new Date().toLocaleString() },
+        ];
+
+        const accountSheet = XLSX.utils.json_to_sheet(accountData);
+
+        accountSheet['!cols'] = [
+            { wch: 25 },
+            { wch: 45 },
+        ];
+
+        XLSX.utils.book_append_sheet(
+            workbook,
+            accountSheet,
+            'Account Information'
+        );
+
+        // Preferences
+        const preferencesData = [
+            {
+                Setting: 'Notifications Enabled',
+                Value: preferences.notifications_enabled ? 'Enabled' : 'Disabled',
+            },
+            {
+                Setting: 'Notification Badge',
+                Value: preferences.notification_badge ? 'Enabled' : 'Disabled',
+            },
+            {
+                Setting: 'Theme',
+                Value: preferences.theme,
+            },
+            {
+                Setting: 'Language',
+                Value: 'English',
+            },
+            {
+                Setting: 'Timezone',
+                Value: preferences.timezone,
+            },
+            {
+                Setting: 'Date Format',
+                Value: preferences.date_format,
+            },
+            {
+                Setting: 'Large Interface Text',
+                Value: largeText ? 'Enabled' : 'Disabled',
+            },
+            {
+                Setting: 'Reduce Animations',
+                Value: reduceMotion ? 'Enabled' : 'Disabled',
+            },
+
+            {
+    Setting: 'Meeting Reminders',
+    Value: preferences.meeting_reminders_enabled ? 'Enabled' : 'Disabled',
+},
+{
+    Setting: 'Meeting Reminder Timing',
+    Value: `${preferences.meeting_reminder_minutes} minutes before`,
+},
+        ];
+
+        const preferencesSheet = XLSX.utils.json_to_sheet(preferencesData);
+
+        preferencesSheet['!cols'] = [
+            { wch: 30 },
+            { wch: 30 },
+        ];
+
+        XLSX.utils.book_append_sheet(
+            workbook,
+            preferencesSheet,
+            'Preferences'
+        );
+
+        // Student course information
+        if (profile.role === 'Student') {
+            const courses = (profile.courses || []).map((course) => ({
+                'Course Code': course.course_code || '',
+                'Course Name': course.course_name || '',
+                Credits: course.credit ?? '',
+                Semester: course.semester ?? '',
+                'Academic Level': course.academic_level ?? '',
+            }));
+
+            const coursesSheet = XLSX.utils.json_to_sheet(courses);
+
+            coursesSheet['!cols'] = [
+                { wch: 18 },
+                { wch: 40 },
+                { wch: 12 },
+                { wch: 15 },
+                { wch: 18 },
+            ];
+
+            XLSX.utils.book_append_sheet(
+                workbook,
+                coursesSheet,
+                'Academic Courses'
+            );
+        }
+
+        const filename = `AAGS_Account_Data_${new Date()
+            .toISOString()
+            .slice(0, 10)}.xlsx`;
+
+        XLSX.writeFile(workbook, filename);
+
+        showNotice('success', 'Your Excel data export has been downloaded.');
+
+    } catch (error) {
+        console.error('Excel export error:', error);
+        showNotice('error', 'Failed to generate your Excel data export.');
     }
+};
 
-    const displayProfile =
-        profile || user;
+    const displayProfile = profile || user;
+
+    
 
     return (
-        <div className="min-h-screen bg-[#051E3D] text-white">
-
+        <div className="min-h-screen bg-[var(--color-surface-card)] text-[var(--color-text-primary)] transition-colors">
             <Topnavbar />
 
-            <div className="px-4 md:px-8 py-6">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-8">
+                {/* Page Header */}
+                <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <div className="mb-2 flex flex-wrap items-center gap-2.5">
+    <button
+        type="button"
+        onClick={handleBack}
+        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)]/20 px-3 py-1 text-xs font-medium text-[var(--color-text-secondary)] backdrop-blur-md transition hover:bg-[var(--color-surface-subtle)]/30 hover:text-[var(--color-text-primary)]"
+    >
+        <ArrowLeft className="h-6 w-3.5" />
+        <span>Back</span>
+    </button>
 
-                <div className="max-w-7xl mx-auto">
+    <div className="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)]/20 px-2 text-xs font-medium text-[var(--color-text-muted)] backdrop-blur-md">
+        <SettingsIcon className="h-3.0 w-3.5" />
+        <span className="text-[var(--color-text-primary)] h=3.5 "> Account Settings</span>
+    </div>
+</div>
 
-                    {/* =================================================
-                        PAGE HEADER
-                    ================================================= */}
+<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+    Settings
+</h1>
 
-                    <div className="mb-6">
-
-                        <h1 className="text-2xl md:text-3xl font-bold">
-                            Settings
-                        </h1>
-
-                        <p className="text-white/60 mt-1">
-                            Manage your AAGS profile, preferences and account.
+                        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                            Manage your account, preferences, and personal information.
                         </p>
-
                     </div>
 
-                    {/* =================================================
-                        MESSAGES
-                    ================================================= */}
-
-                    {(message || error) && (
-                        <div
-                            className={`mb-5 rounded-xl border px-4 py-3 flex items-center gap-3 ${
-                                error
-                                    ? 'bg-red-500/10 border-red-400/20 text-red-200'
-                                    : 'bg-green-500/10 border-green-400/20 text-green-200'
-                            }`}
-                        >
-                            {error ? (
-                                <X className="w-5 h-5" />
-                            ) : (
-                                <Check className="w-5 h-5" />
-                            )}
-
-                            <span>
-                                {error || message}
-                            </span>
-                        </div>
-                    )}
-
-                    {/* =================================================
-                        LAYOUT
-                    ================================================= */}
-
-                    <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6">
-
-                        {/* =================================================
-                            SETTINGS NAVIGATION
-                        ================================================= */}
-
-                        <aside className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl p-3 h-fit">
-
-                            <div className="px-3 py-3 mb-2">
-
-                                <p className="text-xs uppercase tracking-wider text-white/40">
-                                    Settings
-                                </p>
-
-                            </div>
-
-                            <nav className="space-y-1">
-
-                                {visibleSections.map(
-                                    (section) => {
-
-                                        const Icon =
-                                            section.icon;
-
-                                        const active =
-                                            activeSection ===
-                                            section.id;
-
-                                        return (
-                                            <button
-                                                key={section.id}
-                                                onClick={() =>
-                                                    setActiveSection(
-                                                        section.id
-                                                    )
-                                                }
-                                                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition ${
-                                                    active
-                                                        ? 'bg-white/15 text-white'
-                                                        : 'text-white/65 hover:bg-white/10 hover:text-white'
-                                                }`}
-                                            >
-
-                                                <Icon className="w-4 h-4 shrink-0" />
-
-                                                <span className="text-sm">
-                                                    {section.label}
-                                                </span>
-
-                                                {active && (
-                                                    <ChevronRight className="w-4 h-4 ml-auto" />
-                                                )}
-
-                                            </button>
-                                        );
-                                    }
-                                )}
-
-                            </nav>
-
-                            <div className="mt-4 pt-4 border-t border-white/10">
-
-                                <button
-                                    onClick={handleLogout}
-                                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-300 hover:bg-red-500/10 transition"
-                                >
-
-                                    <LogOut className="w-4 h-4" />
-
-                                    <span className="text-sm">
-                                        Log out
-                                    </span>
-
-                                </button>
-
-                            </div>
-
-                        </aside>
-
-                        {/* =================================================
-                            MAIN CONTENT
-                        ================================================= */}
-
-                        <main className="min-w-0">
-
-                            {loading ? (
-                                <SettingsLoading />
-                            ) : (
-                                <>
-
-                                    {/* PROFILE */}
-
-                                    {activeSection === 'profile' && (
-                                        <ProfileSection
-                                            profile={displayProfile}
-                                            editMode={editMode}
-                                            setEditMode={setEditMode}
-                                            editName={editName}
-                                            setEditName={setEditName}
-                                            editEmail={editEmail}
-                                            setEditEmail={setEditEmail}
-                                            saveProfile={saveProfile}
-                                            savingProfile={savingProfile}
-                                            getInitials={getInitials}
-                                            uploadProfilePicture={uploadProfilePicture}
-                                            uploadingPhoto={uploadingPhoto}
-                                        />
-                                    )}
-
-                                    {/* SECURITY */}
-
-                                    {activeSection === 'security' && (
-                                        <SecuritySection
-                                            passwordForm={passwordForm}
-                                            setPasswordForm={setPasswordForm}
-                                            showCurrentPassword={showCurrentPassword}
-                                            setShowCurrentPassword={setShowCurrentPassword}
-                                            showNewPassword={showNewPassword}
-                                            setShowNewPassword={setShowNewPassword}
-                                            changePassword={changePassword}
-                                        />
-                                    )}
-
-                                    {/* NOTIFICATIONS */}
-
-                                    {activeSection === 'notifications' && (
-                                        <NotificationsSection
-                                            preferences={preferences}
-                                            savePreferences={savePreferences}
-                                        />
-                                    )}
-
-                                    {/* APPEARANCE */}
-
-                                    {activeSection === 'appearance' && (
-                                        <AppearanceSection
-                                            preferences={preferences}
-                                            savePreferences={savePreferences}
-                                        />
-                                    )}
-
-                                    {/* REGIONAL */}
-
-                                    {activeSection === 'regional' && (
-                                        <RegionalSection
-                                            preferences={preferences}
-                                            savePreferences={savePreferences}
-                                        />
-                                    )}
-
-                                    {/* ACADEMIC */}
-
-                                    {activeSection === 'academic' && (
-                                        <AcademicSection
-                                            profile={profile}
-                                        />
-                                    )}
-
-                                    {/* MEETINGS */}
-
-                                    {activeSection === 'meetings' && (
-                                        <MeetingsSection />
-                                    )}
-
-                                    {/* PRIVACY */}
-
-                                    {activeSection === 'privacy' && (
-                                        <PrivacySection />
-                                    )}
-
-                                    {/* ACCESSIBILITY */}
-
-                                    {activeSection === 'accessibility' && (
-                                        <AccessibilitySection />
-                                    )}
-
-                                    {/* DATA */}
-
-                                    {activeSection === 'data' && (
-                                        <DataSection />
-                                    )}
-
-                                    {/* HELP */}
-
-                                    {activeSection === 'help' && (
-                                        <HelpSection />
-                                    )}
-
-                                    {/* ABOUT */}
-
-                                    {activeSection === 'about' && (
-                                        <AboutSection />
-                                    )}
-
-                                </>
-                            )}
-
-                        </main>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-    );
-};
-
-
-/* =========================================================
-   PROFILE
-========================================================= */
-
-const ProfileSection = ({
-    profile,
-    editMode,
-    setEditMode,
-    editName,
-    setEditName,
-    editEmail,
-    setEditEmail,
-    saveProfile,
-    savingProfile,
-    getInitials,
-    uploadProfilePicture,
-    uploadingPhoto,
-}) => {
-
-    return (
-        <SettingsCard
-            title="Profile"
-            description="Your personal and institutional information."
-            icon={User}
-        >
-
-            {/* =================================================
-                PROFILE HEADER
-            ================================================= */}
-
-            <div className="flex flex-col md:flex-row md:items-center gap-5 pb-6 border-b border-white/10">
-
-                {/* Profile Picture */}
-
-                <div className="relative shrink-0">
-
-                    <div className="w-24 h-24 rounded-2xl overflow-hidden bg-white/15 border border-white/20 flex items-center justify-center text-2xl font-bold">
-
-                        {profile?.profile_picture_url ? (
-                            <img
-                                src={profile.profile_picture_url}
-                                alt={`${profile?.name || 'User'} profile`}
-                                className="w-full h-full object-cover"
-                            />
-                        ) : (
-                            <span>
-                                {getInitials(profile?.name)}
-                            </span>
-                        )}
-
-                    </div>
-
-                    {/* Change picture button */}
-
-                    <label
-                        className={`absolute -bottom-2 -right-2 w-9 h-9 rounded-full
-                            bg-white text-[#051E3D] flex items-center justify-center
-                            border-2 border-[#051E3D] cursor-pointer
-                            hover:bg-white/90 transition
-                            ${
-                                uploadingPhoto
-                                    ? 'opacity-50 pointer-events-none'
-                                    : ''
-                            }`}
-                        title="Change profile picture"
+                    <button
+                        type="button"
+                        onClick={fetchProfile}
+                        disabled={loading}
+                        className="inline-flex w-fit items-center gap-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-3.5 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] shadow-sm transition hover:border-[var(--color-text-muted)]/40 hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
                     >
+                        <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                        Refresh
+                    </button>
+                </header>
 
-                        <Pencil className="w-4 h-4" />
+                {/* Status Notice Card */}
+                {notice && (
+                    <div
+                        role="status"
+                        className={`mb-6 flex items-start gap-3 rounded-2xl border px-4 py-3.5 shadow-sm ${
+                            notice.type === 'error'
+                                ? 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300'
+                                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        }`}
+                    >
+                        {notice.type === 'error'
+                            ? <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+                            : <Check className="mt-0.5 h-5 w-5 shrink-0" />
+                        }
 
-                        <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            className="hidden"
-                            disabled={uploadingPhoto}
-                            onChange={(e) => {
-    const file = e.target.files?.[0];
-
-    if (file) {
-        uploadProfilePicture(file);
-    }
-
-    e.target.value = '';
-}}
-                        />
-
-                    </label>
-
-                    {/* Upload loading */}
-
-                    {uploadingPhoto && (
-                        <div className="absolute inset-0 rounded-2xl bg-black/50 flex items-center justify-center">
-
-                            <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-
-                        </div>
-                    )}
-
-                </div>
-
-                {/* Profile summary */}
-
-                <div>
-
-                    <h2 className="text-xl font-semibold">
-                        {profile?.name}
-                    </h2>
-
-                    <p className="text-white/50 mt-1">
-                        {profile?.role}
-                    </p>
-
-                    {profile?.department_name && (
-                        <p className="text-sm text-white/40 mt-1">
-                            {profile.department_name}
-                        </p>
-                    )}
-
-                    <p className="text-xs text-white/35 mt-2">
-                        JPG, PNG or WebP · Max 5 MB
-                    </p>
-
-                </div>
-
-                {/* Edit */}
-
-                <button
-                    onClick={() =>
-                        setEditMode(!editMode)
-                    }
-                    className="md:ml-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 transition"
-                >
-
-                    {editMode ? (
-                        <>
-                            <X className="w-4 h-4" />
-                            Cancel
-                        </>
-                    ) : (
-                        <>
-                            <Pencil className="w-4 h-4" />
-                            Edit Profile
-                        </>
-                    )}
-
-                </button>
-
-            </div>
-
-            {/* =================================================
-                EDIT PROFILE
-            ================================================= */}
-
-            {editMode ? (
-
-                <div className="pt-6 space-y-5">
-
-                    <InputField
-                        label="Full name"
-                        value={editName}
-                        onChange={setEditName}
-                    />
-
-                    <InputField
-                        label="Email address"
-                        type="email"
-                        value={editEmail}
-                        onChange={setEditEmail}
-                    />
-
-                    <div className="flex justify-end">
+                        <p className="flex-1 text-sm font-medium">{notice.message}</p>
 
                         <button
-                            onClick={saveProfile}
-                            disabled={savingProfile}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-[#051E3D] font-semibold hover:bg-white/90 disabled:opacity-50 transition"
+                            type="button"
+                            onClick={clearNotice}
+                            aria-label="Dismiss message"
+                            className="rounded-lg p-1 opacity-75 transition hover:bg-black/10 hover:opacity-100"
                         >
-
-                            <Save className="w-4 h-4" />
-
-                            {savingProfile
-                                ? 'Saving...'
-                                : 'Save Changes'}
-
+                            <X className="h-4 w-4" />
                         </button>
-
                     </div>
+                )}
 
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[272px_minmax(0,1fr)]">
+                    {/* Navigation Card */}
+                    <aside className="overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] shadow-sm">
+                        <div className="border-b border-[var(--color-border-subtle)] p-4">
+                            <div className="flex items-center gap-3">
+                                <Avatar
+                                    name={displayProfile.name || user.name}
+                                    image={displayProfile.profile_picture_url || user.profile_picture_url}
+                                    initials={getInitials}
+                                    size="md"
+                                />
+
+                                <div className="min-w-0">
+                                    <p className="truncate text-sm font-semibold">
+                                        {displayProfile.name || user.name}
+                                    </p>
+                                    <p className="mt-0.5 truncate text-xs text-[var(--color-text-muted)]">
+                                        {displayProfile.role || user.role}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <nav className="p-2.5" aria-label="Settings sections">
+                            {['Account', 'Preferences', 'Information', 'Support'].map((group) => {
+                                const items = visibleSections.filter((item) => item.group === group);
+                                if (!items.length) return null;
+
+                                return (
+                                    <div key={group} className="mb-3.5 last:mb-0">
+                                        <p className="px-3 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-muted)]">
+                                            {group}
+                                        </p>
+
+                                        <div className="space-y-0.5">
+                                            {items.map((item) => {
+                                                const Icon = item.icon;
+                                                const active = activeSection === item.id;
+
+                                                return (
+                                                    <button
+                                                        key={item.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setActiveSection(item.id);
+                                                            setConfirmRemovePhoto(false);
+                                                            clearNotice();
+                                                        }}
+                                                        aria-current={active ? 'page' : undefined}
+                                                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition ${
+                                                            active
+                                                                ? 'bg-[var(--color-surface-subtle)] text-[var(--color-text-primary)] shadow-2xs ring-1 ring-[var(--color-border-default)]'
+                                                                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)]/70 hover:text-[var(--color-text-primary)]'
+                                                        }`}
+                                                    >
+                                                        <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)]'}`} />
+                                                        <span className="flex-1 truncate">{item.label}</span>
+                                                        {active && <ChevronRight className="h-3.5 w-3.5 opacity-70" />}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </nav>
+
+                        <div className="border-t border-[var(--color-border-subtle)] p-2.5">
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                disabled={loggingOut}
+                                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
+                            >
+                                {loggingOut
+                                    ? <Loader2 className="h-4 w-4 animate-spin" />
+                                    : <LogOut className="h-4 w-4" />
+                                }
+                                {loggingOut ? 'Signing out...' : 'Sign out'}
+                            </button>
+                        </div>
+                    </aside>
+
+                    {/* Cards directly over backdrop (no separate main wrapper background) */}
+                    <main className="min-w-0">
+                        <div className="mb-5">
+                            <h2 className="text-xl font-bold tracking-tight">
+                                {activeItem?.label || 'Settings'}
+                            </h2>
+                            <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                                {getSectionDescription(activeSection)}
+                            </p>
+                        </div>
+
+                        {loading ? (
+                            <LoadingPanel />
+                        ) : (
+                            <div className="space-y-6">
+                                {activeSection === 'profile' && (
+                                    <ProfileSection
+                                        profile={displayProfile}
+                                        editMode={editMode}
+                                        editName={editName}
+                                        editEmail={editEmail}
+                                        setEditName={setEditName}
+                                        setEditEmail={setEditEmail}
+                                        startEditing={startProfileEditing}
+                                        cancelEditing={cancelProfileEditing}
+                                        saveProfile={saveProfile}
+                                        savingProfile={savingProfile}
+                                        uploadProfilePicture={uploadProfilePicture}
+                                        uploadingPhoto={uploadingPhoto}
+                                        getInitials={getInitials}
+                                        preferences={preferences}
+                                        removeProfilePicture={removeProfilePicture}
+                                        removingPhoto={removingPhoto}
+                                        confirmRemovePhoto={confirmRemovePhoto}
+                                        setConfirmRemovePhoto={setConfirmRemovePhoto}
+                                    />
+                                )}
+
+                                {activeSection === 'security' && (
+                                    <SecuritySection
+                                        passwordForm={passwordForm}
+                                        setPasswordForm={setPasswordForm}
+                                        showCurrentPassword={showCurrentPassword}
+                                        setShowCurrentPassword={setShowCurrentPassword}
+                                        showNewPassword={showNewPassword}
+                                        setShowNewPassword={setShowNewPassword}
+                                        changePassword={changePassword}
+                                        changingPassword={changingPassword}
+                                    />
+                                )}
+
+                                {activeSection === 'notifications' && (
+                                    <NotificationsSection
+                                        preferences={preferences}
+                                        savePreferences={savePreferences}
+                                        savingPrefKeys={savingPrefKeys}
+                                    />
+                                )}
+
+                                {activeSection === 'appearance' && (
+                                    <AppearanceSection
+                                        preferences={preferences}
+                                        savePreferences={savePreferences}
+                                        savingPrefKeys={savingPrefKeys}
+                                    />
+                                )}
+
+                                {activeSection === 'regional' && (
+                                    <RegionalSection
+                                        preferences={preferences}
+                                        savePreferences={savePreferences}
+                                        savingPrefKeys={savingPrefKeys}
+                                    />
+                                )}
+
+                                {activeSection === 'academic' && (
+                                    <AcademicSection profile={displayProfile} />
+                                )}
+
+                                {activeSection === 'meetings' && (
+    <MeetingsSection
+        preferences={preferences}
+        savePreferences={savePreferences}
+        savingPrefKeys={savingPrefKeys}
+                showNotice={showNotice}
+                accessToken={accessToken}
+
+    />
+)}
+
+                                {activeSection === 'privacy' && <PrivacySection />}
+
+                                {activeSection === 'accessibility' && (
+                                    <AccessibilitySection
+                                        largeText={largeText}
+                                        reduceMotion={reduceMotion}
+                                        updateAccessibility={updateAccessibility}
+                                    />
+                                )}
+
+                               {activeSection === 'data' && (
+    <DataSection
+        profile={displayProfile}
+        onExport={exportUserData}
+    />
+)}
+
+                                {activeSection === 'help' && <HelpSection />}
+
+                                {activeSection === 'about' && <AboutSection profile={displayProfile} />}
+                            </div>
+                        )}
+                    </main>
                 </div>
-
-            ) : (
-
-                /* =================================================
-                   PROFILE INFORMATION
-                ================================================= */
-
-                <div className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-x-8">
-
-                    <InfoRow
-                        icon={Mail}
-                        label="Email address"
-                        value={profile?.email}
-                    />
-
-                    <InfoRow
-                        icon={KeyRound}
-                        label="User ID"
-                        value={profile?.user_id}
-                    />
-
-                    <InfoRow
-                        icon={Shield}
-                        label="Role"
-                        value={profile?.role}
-                    />
-
-                    <InfoRow
-                        icon={Building2}
-                        label="Department"
-                        value={
-                            profile?.department_name ||
-                            'Not assigned'
-                        }
-                    />
-
-                    <InfoRow
-                        icon={Globe}
-                        label="Country"
-                        value="Sri Lanka"
-                    />
-
-                    <InfoRow
-                        icon={Clock}
-                        label="Timezone"
-                        value={
-                            profile?.preferences?.timezone ||
-                            'Asia/Colombo'
-                        }
-                    />
-
-                    <InfoRow
-                        icon={Info}
-                        label="Account status"
-                        value={
-                            profile?.is_active
-                                ? 'Active'
-                                : 'Inactive'
-                        }
-                    />
-
-                    <InfoRow
-                        icon={Clock}
-                        label="Account created"
-                        value={
-                            profile?.created_at
-                                ? new Date(
-                                      profile.created_at
-                                  ).toLocaleDateString()
-                                : '—'
-                        }
-                    />
-
-                </div>
-
-            )}
-
-        </SettingsCard>
+            </div>
+        </div>
     );
 };
 
 
-/* =========================================================
-   SECURITY
-========================================================= */
+
+
+function getSectionDescription(section) {
+    const descriptions = {
+        profile: 'Review and update your personal account details.',
+        security: 'Manage your password and account security.',
+        notifications: 'Choose which in-app notification features are enabled.',
+        appearance: 'Choose how the AAGS interface looks on your device.',
+        regional: 'Set your preferred language, timezone, and date display.',
+        academic: 'Review the institutional and academic information linked to your account.',
+        meetings: 'Meeting-related settings and integrations.',
+        privacy: 'Understand how account information is used within AAGS.',
+        accessibility: 'Adjust interface preferences to make AAGS more comfortable to use.',
+        data: 'Review the categories of information associated with your account.',
+        help: 'Find the appropriate channel for assistance with AAGS.',
+        about: 'System and institutional information.',
+    };
+
+    return descriptions[section] || 'Manage your AAGS settings.';
+}
+
+/* -------------------------------------------------------------------------- */
+/* Card & Shared UI Primitives                                                */
+/* -------------------------------------------------------------------------- */
+
+const Panel = ({ title, description, icon: Icon, children, action }) => (
+    <section className="overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-[var(--color-border-subtle)] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex items-start gap-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)]">
+                    <Icon className="h-[18px] w-[18px] text-[var(--color-text-secondary)]" />
+                </div>
+                <div>
+                    <h3 className="text-base font-semibold">{title}</h3>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">{description}</p>
+                </div>
+            </div>
+            {action}
+        </div>
+        <div className="p-5 sm:p-6">{children}</div>
+    </section>
+);
+
+const Avatar = ({ name, image, initials, size = 'lg' }) => {
+    const dimensions = size === 'md'
+        ? 'h-11 w-11 rounded-xl text-sm'
+        : 'h-24 w-24 rounded-2xl text-2xl';
+
+    return (
+        <div className={`flex shrink-0 items-center justify-center overflow-hidden border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] font-bold text-[var(--color-text-secondary)] ${dimensions}`}>
+            {image
+                ? <img src={image} alt={`${name || 'User'} profile`} className="h-full w-full object-cover" />
+                : initials(name || '')
+            }
+        </div>
+    );
+};
+
+const PrimaryButton = ({ children, onClick, disabled, loading, type = 'button' }) => (
+    <button
+        type={type}
+        onClick={onClick}
+        disabled={disabled || loading}
+        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-text-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-surface-background)] shadow-2xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+        {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+        {children}
+    </button>
+);
+
+const SecondaryButton = ({ children, onClick, disabled }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
+    >
+        {children}
+    </button>
+);
+
+const Field = ({ label, value, onChange, type = 'text', placeholder, disabled, hint, autoComplete }) => (
+    <div className="min-w-0">
+        <label className="mb-2 block text-sm font-medium text-[var(--color-text-secondary)]">
+            {label}
+        </label>
+        <input
+            type={type}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder={placeholder}
+            disabled={disabled}
+            autoComplete={autoComplete}
+            className="w-full rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-background)] px-3.5 py-3 text-sm text-[var(--color-text-primary)] outline-none transition placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-text-secondary)] focus:ring-2 focus:ring-[var(--color-text-muted)]/15 disabled:opacity-60"
+        />
+        {hint && <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">{hint}</p>}
+    </div>
+);
+
+
+const Select = ({ label, value, options, onChange, disabled }) => {
+    const [open, setOpen] = React.useState(false);
+    const [focusedIndex, setFocusedIndex] = React.useState(-1);
+    const dropdownRef = React.useRef(null);
+
+    const selectedOption = options.find((option) => option.value === value);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (
+                dropdownRef.current &&
+                !dropdownRef.current.contains(event.target)
+            ) {
+                setOpen(false);
+                setFocusedIndex(-1);
+            }
+        };
+
+        const handleEscape = (event) => {
+            if (event.key === 'Escape') {
+                setOpen(false);
+                setFocusedIndex(-1);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEscape);
+
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEscape);
+        };
+    }, []);
+
+    const selectOption = (option) => {
+        onChange?.(option.value);
+        setOpen(false);
+        setFocusedIndex(-1);
+    };
+
+    const handleKeyDown = (event) => {
+        if (disabled) return;
+
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+
+            if (!open) {
+                setOpen(true);
+                setFocusedIndex(
+                    Math.max(0, options.findIndex((option) => option.value === value))
+                );
+            } else if (focusedIndex >= 0) {
+                selectOption(options[focusedIndex]);
+            }
+        }
+
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setOpen(true);
+            setFocusedIndex((current) =>
+                Math.min(current + 1, options.length - 1)
+            );
+        }
+
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setOpen(true);
+            setFocusedIndex((current) =>
+                current <= 0 ? 0 : current - 1
+            );
+        }
+    };
+
+    return (
+        <div className="relative" ref={dropdownRef}>
+            <label className="mb-2 block text-sm font-medium text-[var(--color-text-secondary)]">
+                {label}
+            </label>
+
+            <button
+                type="button"
+                disabled={disabled}
+                onClick={() => setOpen((previous) => !previous)}
+                onKeyDown={handleKeyDown}
+                aria-haspopup="listbox"
+                aria-expanded={open}
+                className={`
+                    flex w-full items-center justify-between gap-3
+                    rounded-xl border border-[var(--color-border-default)]
+                    bg-[var(--color-surface-background)]
+                    px-3.5 py-3 text-left text-sm
+                    text-[var(--color-text-primary)]
+                    outline-none transition-all duration-200
+                    focus:border-[var(--color-text-secondary)]
+                    focus:ring-2 focus:ring-[var(--color-text-muted)]/15
+                    ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-[var(--color-text-muted)]'}
+                    ${open ? 'border-[var(--color-text-secondary)] ring-2 ring-[var(--color-text-muted)]/15' : ''}
+                `}
+            >
+                <span className="truncate">
+                    {selectedOption?.label ?? 'Select an option'}
+                </span>
+
+                <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform duration-200 ${
+                        open ? 'rotate-180' : ''
+                    }`}
+                />
+            </button>
+
+            {open && !disabled && (
+                <div
+                    className="
+                        absolute left-0 right-0 top-full z-50 mt-2
+                        overflow-hidden rounded-xl
+                        border border-[var(--color-border-default)]
+                        bg-[var(--color-surface-background)]
+                        p-1.5 shadow-xl
+                        animate-in fade-in slide-in-from-top-1 duration-150
+                    "
+                    role="listbox"
+                >
+                    {options.map((option, index) => {
+                        const isSelected = option.value === value;
+                        const isFocused = index === focusedIndex;
+
+                        return (
+                            <button
+                                key={option.value}
+                                type="button"
+                                role="option"
+                                aria-selected={isSelected}
+                                onClick={() => selectOption(option)}
+                                onMouseEnter={() => setFocusedIndex(index)}
+                                className={`
+                                    flex w-full items-center justify-between
+                                    rounded-lg px-3 py-2.5 text-left text-sm
+                                    transition-colors duration-150
+                                    ${
+                                        isSelected
+                                            ? 'bg-[var(--color-surface-hover)] text-[var(--color-text-primary)] font-semibold'
+                                            : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]'
+                                    }
+                                    ${isFocused ? 'bg-[var(--color-surface-hover)]' : ''}
+                                `}
+                            >
+                                <span>{option.label}</span>
+
+                                {isSelected && (
+                                    <Check className="h-4 w-4 shrink-0 text-[var(--color-text-primary)]" />
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+};
+
+
+const Switch = ({ checked, onChange, disabled, label }) => (
+    <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition focus:outline-none focus:ring-2 focus:ring-[var(--color-text-muted)] focus:ring-offset-2 focus:ring-offset-[var(--color-surface-card)] disabled:cursor-not-allowed disabled:opacity-50 ${
+            checked ? 'bg-[var(--color-text-primary)]' : 'bg-[var(--color-border-default)]'
+        }`}
+    >
+        <span className={`inline-block h-4 w-4 transform rounded-full shadow-2xs transition ${
+            checked
+                ? 'translate-x-6 bg-[var(--color-surface-card)]'
+                : 'translate-x-1 bg-[var(--color-text-muted)]'
+        }`} />
+    </button>
+);
+
+const PreferenceRow = ({ title, description, children, last = false }) => (
+    <div className={`flex items-center justify-between gap-5 py-4 first:pt-0 ${last ? 'pb-0' : 'border-b border-[var(--color-border-subtle)]'}`}>
+        <div className="min-w-0">
+            <p className="text-sm font-semibold">{title}</p>
+            <p className="mt-1 max-w-2xl text-sm leading-5 text-[var(--color-text-muted)]">{description}</p>
+        </div>
+        <div className="shrink-0">{children}</div>
+    </div>
+);
+
+const InfoTile = ({ label, value, icon: Icon }) => (
+    <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70 p-4">
+        <div className="mb-2.5 flex items-center gap-2 text-[var(--color-text-muted)]">
+            <Icon className="h-4 w-4" />
+            <span className="text-xs font-medium">{label}</span>
+        </div>
+        <p className="break-words text-sm font-semibold text-[var(--color-text-primary)]">{value || '—'}</p>
+    </div>
+);
+
+/* -------------------------------------------------------------------------- */
+/* Sections                                                                   */
+/* -------------------------------------------------------------------------- */
+
+const ProfileSection = ({
+    profile, editMode, editName, editEmail, setEditName, setEditEmail,
+    startEditing, cancelEditing, saveProfile, savingProfile,
+    uploadProfilePicture, uploadingPhoto, removeProfilePicture,
+    removingPhoto, confirmRemovePhoto, setConfirmRemovePhoto,
+    getInitials, preferences,
+}) => (
+    <>
+        <Panel
+            title="Personal information"
+            description="Your name, email address, and profile picture."
+            icon={User}
+            action={!editMode && (
+                <SecondaryButton onClick={startEditing}>
+                    <Pencil className="h-4 w-4" />
+                    Edit profile
+                </SecondaryButton>
+            )}
+        >
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+                <div className="flex w-fit flex-col items-center gap-3">
+                    <Avatar
+                        name={profile?.name}
+                        image={profile?.profile_picture_url}
+                        initials={getInitials}
+                    />
+
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                        <label
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-surface-subtle)] ${
+                                uploadingPhoto ? 'pointer-events-none opacity-50' : ''
+                            }`}
+                        >
+                            {uploadingPhoto
+                                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                : <Camera className="h-3.5 w-3.5" />
+                            }
+                            {uploadingPhoto ? 'Uploading...' : 'Change photo'}
+                            <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                className="hidden"
+                                disabled={uploadingPhoto || removingPhoto}
+                                onChange={(event) => {
+                                    const file = event.target.files?.[0];
+                                    if (file) uploadProfilePicture(file);
+                                    event.target.value = '';
+                                }}
+                            />
+                        </label>
+
+                        {profile?.profile_picture_url && !confirmRemovePhoto && (
+                            <button
+                                type="button"
+                                onClick={() => setConfirmRemovePhoto(true)}
+                                disabled={removingPhoto || uploadingPhoto}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Remove photo
+                            </button>
+                        )}
+                    </div>
+
+                    {confirmRemovePhoto && (
+                        <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs">
+                            <span className="font-medium text-red-700 dark:text-red-300">Remove photo?</span>
+                            <button
+                                type="button"
+                                onClick={removeProfilePicture}
+                                disabled={removingPhoto}
+                                className="rounded-md bg-red-600 px-2 py-1 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                            >
+                                {removingPhoto ? 'Removing...' : 'Confirm'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setConfirmRemovePhoto(false)}
+                                disabled={removingPhoto}
+                                className="rounded-md px-2 py-1 font-medium text-[var(--color-text-secondary)] hover:bg-black/5"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-bold">{profile?.name || 'User'}</h3>
+                    <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{profile?.email}</p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-2.5 py-1 text-xs font-medium">
+                            {profile?.role || 'Account'}
+                        </span>
+                        <span className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                            profile?.is_active
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
+                                : 'bg-amber-500/10 text-amber-600 dark:text-amber-300'
+                        }`}>
+                            {profile?.is_active ? 'Active account' : 'Inactive account'}
+                        </span>
+                    </div>
+                    <p className="mt-3 text-xs text-[var(--color-text-muted)]">
+                        JPEG, PNG, or WebP. Maximum file size: 5 MB.
+                    </p>
+                </div>
+            </div>
+
+            {editMode && (
+                <div className="mt-7 border-t border-[var(--color-border-subtle)] pt-6">
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                        <Field
+                            label="Full name"
+                            value={editName}
+                            onChange={setEditName}
+                            autoComplete="name"
+                        />
+                        <Field
+                            label="Email address"
+                            type="email"
+                            value={editEmail}
+                            onChange={setEditEmail}
+                            autoComplete="email"
+                        />
+                    </div>
+
+                    <div className="mt-6 flex flex-wrap justify-end gap-3">
+                        <SecondaryButton onClick={cancelEditing} disabled={savingProfile}>
+                            <X className="h-4 w-4" />
+                            Cancel
+                        </SecondaryButton>
+                        <PrimaryButton onClick={saveProfile} loading={savingProfile}>
+                            <Save className="h-4 w-4" />
+                            Save changes
+                        </PrimaryButton>
+                    </div>
+                </div>
+            )}
+        </Panel>
+
+        <Panel
+            title="Account details"
+            description="Information associated with your institutional account."
+            icon={Building2}
+        >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <InfoTile label="User ID" value={profile?.user_id} icon={KeyRound} />
+                <InfoTile label="Role" value={profile?.role} icon={ShieldCheck} />
+                <InfoTile label="Department" value={profile?.department_name || 'Not assigned'} icon={Building2} />
+                <InfoTile label="Timezone" value={preferences.timezone} icon={Globe} />
+                <InfoTile label="Account created" value={formatDate(profile?.created_at, preferences.date_format, preferences.timezone)} icon={Clock} />
+                <InfoTile label="Account status" value={profile?.is_active ? 'Active' : 'Inactive'} icon={Check} />
+            </div>
+        </Panel>
+    </>
+);
+
+const PasswordInput = ({ label, value, onChange, visible, onToggle, autoComplete }) => (
+    <div>
+        <label className="mb-2 block text-sm font-medium text-[var(--color-text-secondary)]">{label}</label>
+        <div className="relative">
+            <input
+                type={visible ? 'text' : 'password'}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                autoComplete={autoComplete}
+                className="w-full rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-background)] px-3.5 py-3 pr-12 text-sm text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-text-secondary)] focus:ring-2 focus:ring-[var(--color-text-muted)]/15"
+            />
+            <button
+                type="button"
+                onClick={onToggle}
+                aria-label={visible ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
+            >
+                {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+        </div>
+    </div>
+);
 
 const SecuritySection = ({
-    passwordForm,
-    setPasswordForm,
-    showCurrentPassword,
-    setShowCurrentPassword,
-    showNewPassword,
-    setShowNewPassword,
-    changePassword,
-}) => {
-
-    return (
-        <SettingsCard
-            title="Security"
-            description="Protect your AAGS account and credentials."
-            icon={Shield}
+    passwordForm, setPasswordForm, showCurrentPassword,
+    setShowCurrentPassword, showNewPassword, setShowNewPassword,
+    changePassword, changingPassword,
+}) => (
+    <>
+        <Panel
+            title="Change password"
+            description="Use a unique password to help protect your account."
+            icon={KeyRound}
         >
-
-            <div className="space-y-6">
-
-                <div>
-
-                    <h3 className="font-semibold">
-                        Change password
-                    </h3>
-
-                    <p className="text-sm text-white/50 mt-1">
-                        Use a strong password that you do not reuse elsewhere.
-                    </p>
-
-                </div>
-
-                <PasswordField
+            <div className="max-w-xl space-y-5">
+                <PasswordInput
                     label="Current password"
-                    value={
-                        passwordForm.currentPassword
-                    }
-                    visible={
-                        showCurrentPassword
-                    }
-                    setVisible={
-                        setShowCurrentPassword
-                    }
-                    onChange={(value) =>
-                        setPasswordForm(
-                            (prev) => ({
-                                ...prev,
-                                currentPassword:
-                                    value,
-                            })
-                        )
-                    }
+                    value={passwordForm.currentPassword}
+                    onChange={(value) => setPasswordForm((previous) => ({ ...previous, currentPassword: value }))}
+                    visible={showCurrentPassword}
+                    onToggle={() => setShowCurrentPassword((value) => !value)}
+                    autoComplete="current-password"
                 />
 
-                <PasswordField
+                <PasswordInput
                     label="New password"
-                    value={
-                        passwordForm.newPassword
-                    }
-                    visible={
-                        showNewPassword
-                    }
-                    setVisible={
-                        setShowNewPassword
-                    }
-                    onChange={(value) =>
-                        setPasswordForm(
-                            (prev) => ({
-                                ...prev,
-                                newPassword:
-                                    value,
-                            })
-                        )
-                    }
+                    value={passwordForm.newPassword}
+                    onChange={(value) => setPasswordForm((previous) => ({ ...previous, newPassword: value }))}
+                    visible={showNewPassword}
+                    onToggle={() => setShowNewPassword((value) => !value)}
+                    autoComplete="new-password"
                 />
 
-                <InputField
+                <Field
                     label="Confirm new password"
                     type="password"
-                    value={
-                        passwordForm.confirmPassword
-                    }
-                    onChange={(value) =>
-                        setPasswordForm(
-                            (prev) => ({
-                                ...prev,
-                                confirmPassword:
-                                    value,
-                            })
-                        )
-                    }
+                    value={passwordForm.confirmPassword}
+                    onChange={(value) => setPasswordForm((previous) => ({ ...previous, confirmPassword: value }))}
+                    autoComplete="new-password"
                 />
 
-                <button
-                    onClick={changePassword}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-[#051E3D] font-semibold hover:bg-white/90 transition"
-                >
-
-                    <Lock className="w-4 h-4" />
-
-                    Change Password
-
-                </button>
-
-                <div className="pt-6 border-t border-white/10">
-
-                    <h3 className="font-semibold">
-                        Two-factor authentication
-                    </h3>
-
-                    <p className="text-sm text-white/50 mt-1">
-                        Multi-factor authentication can be added to AAGS in a future security release.
+                <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70 p-4">
+                    <p className="text-xs font-semibold text-[var(--color-text-secondary)]">Password requirements</p>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                        Use at least 8 characters. Avoid reusing passwords from other services.
                     </p>
-
-                    <span className="inline-block mt-3 px-3 py-1 rounded-full bg-yellow-400/10 text-yellow-200 text-xs">
-                        Coming soon
-                    </span>
-
                 </div>
 
+                <div className="flex justify-end">
+                    <PrimaryButton onClick={changePassword} loading={changingPassword}>
+                        <Lock className="h-4 w-4" />
+                        Update password
+                    </PrimaryButton>
+                </div>
             </div>
+        </Panel>
 
-        </SettingsCard>
-    );
-};
-
-
-/* =========================================================
-   NOTIFICATIONS
-========================================================= */
-
-const NotificationsSection = ({
-    preferences,
-    savePreferences,
-}) => {
-
-    return (
-        <SettingsCard
-            title="Notifications"
-            description="Control how AAGS delivers your notifications."
-            icon={Bell}
+        <Panel
+            title="Additional account protection"
+            description="More security controls can be added as the authentication system expands."
+            icon={ShieldCheck}
         >
+            <FeatureUnavailable
+                title="Two-factor authentication"
+                description="Two-factor authentication is not currently implemented by the AAGS authentication backend."
+            />
+        </Panel>
+    </>
+);
 
-            <PreferenceRow
-                title="In-app notifications"
-                description="Receive alerts about meetings, attendance, medical submissions and system events."
-            >
+const NotificationsSection = ({ preferences, savePreferences, savingPrefKeys }) => (
+    <Panel
+        title="In-app notifications"
+        description="Manage notification features for your AAGS account."
+        icon={Bell}
+    >
+        <PreferenceRow
+            title="Enable notifications"
+            description="Allow AAGS to deliver in-app notifications to your account."
+        >
+            <Switch
+                checked={preferences.notifications_enabled}
+                disabled={savingPrefKeys.includes('notifications_enabled')}
+                label="Enable in-app notifications"
+                onChange={(value) => savePreferences({ notifications_enabled: value })}
+            />
+        </PreferenceRow>
 
-                <Toggle
-                    checked={
-                        preferences.notifications_enabled
-                    }
-                    onChange={(value) =>
-                        savePreferences({
-                            notifications_enabled:
-                                value,
-                        })
-                    }
-                />
+        <PreferenceRow
+            title="Notification badge"
+            description="Display the unread notification count in the navigation bar."
+            last
+        >
+            <Switch
+                checked={preferences.notification_badge}
+                disabled={savingPrefKeys.includes('notification_badge')}
+                label="Show notification badge"
+                onChange={(value) => savePreferences({ notification_badge: value })}
+            />
+        </PreferenceRow>
 
-            </PreferenceRow>
+        <p className="mt-5 text-xs leading-5 text-[var(--color-text-muted)]">
+            These preferences are saved to your account. They do not configure email or browser push notifications.
+        </p>
+    </Panel>
+);
 
-            <PreferenceRow
-                title="Notification badge"
-                description="Show the unread notification count in the navigation bar."
-            >
+const AppearanceSection = ({ preferences, savePreferences, savingPrefKeys }) => {
+    const themes = [
+        { value: 'light', label: 'Light', description: 'Bright interface', icon: Sun },
+        { value: 'dark', label: 'Dark', description: 'Low-light interface', icon: Moon },
+        { value: 'system', label: 'System', description: 'Follow device setting', icon: Monitor },
+    ];
 
-                <Toggle
-                    checked={
-                        preferences.notification_badge
-                    }
-                    onChange={(value) =>
-                        savePreferences({
-                            notification_badge:
-                                value,
-                        })
-                    }
-                />
-
-            </PreferenceRow>
-
-            <div className="mt-6 p-4 rounded-xl bg-white/5 border border-white/10">
-
-                <p className="text-sm text-white/60">
-                    AAGS currently uses the central notification system for
-                    meeting, attendance, medical and system alerts.
-                </p>
-
-            </div>
-
-        </SettingsCard>
-    );
-};
-
-
-/* =========================================================
-   APPEARANCE
-========================================================= */
-
-const AppearanceSection = ({
-    preferences,
-    savePreferences,
-}) => {
+    const isSavingTheme = savingPrefKeys.includes('theme');
 
     return (
-        <SettingsCard
-            title="Appearance"
-            description="Customize the AAGS interface."
+        <Panel
+            title="Interface theme"
+            description="Choose how AAGS appears on this device."
             icon={Palette}
         >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {themes.map((theme) => {
+                    const Icon = theme.icon;
+                    const active = preferences.theme === theme.value;
 
-            <div>
-
-                <h3 className="font-semibold mb-3">
-                    Theme
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-
-                    <ThemeButton
-                        icon={Moon}
-                        label="Dark"
-                        active={
-                            preferences.theme ===
-                            'dark'
-                        }
-                        onClick={() =>
-                            savePreferences({
-                                theme: 'dark',
-                            })
-                        }
-                    />
-
-                    <ThemeButton
-                        icon={Sun}
-                        label="Light"
-                        active={
-                            preferences.theme ===
-                            'light'
-                        }
-                        onClick={() =>
-                            savePreferences({
-                                theme: 'light',
-                            })
-                        }
-                    />
-
-                    <ThemeButton
-                        icon={Monitor}
-                        label="System"
-                        active={
-                            preferences.theme ===
-                            'system'
-                        }
-                        onClick={() =>
-                            savePreferences({
-                                theme: 'system',
-                            })
-                        }
-                    />
-
-                </div>
-
+                    return (
+                        <button
+                            key={theme.value}
+                            type="button"
+                            disabled={isSavingTheme}
+                            onClick={() => savePreferences({ theme: theme.value })}
+                            aria-pressed={active}
+                            className={`rounded-xl border p-4 text-left transition disabled:opacity-50 ${
+                                active
+                                    ? 'border-[var(--color-text-secondary)] bg-[var(--color-surface-subtle)] ring-1 ring-[var(--color-text-muted)]/20'
+                                    : 'border-[var(--color-border-default)] bg-[var(--color-surface-card)] hover:bg-[var(--color-surface-subtle)]/70'
+                            }`}
+                        >
+                            <div className="mb-4 flex items-center justify-between">
+                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-surface-subtle)]">
+                                    <Icon className="h-5 w-5" />
+                                </div>
+                                {active && <Check className="h-4 w-4" />}
+                            </div>
+                            <p className="text-sm font-semibold">{theme.label}</p>
+                            <p className="mt-1 text-xs text-[var(--color-text-muted)]">{theme.description}</p>
+                        </button>
+                    );
+                })}
             </div>
-
-            <div className="mt-8">
-
-                <PreferenceRow
-                    title="Reduce animations"
-                    description="Accessibility option for users who prefer less motion."
-                >
-
-                    <Toggle
-                        checked={
-                            localStorage.getItem(
-                                'aags_reduce_motion'
-                            ) === 'true'
-                        }
-                        onChange={(value) => {
-
-                            localStorage.setItem(
-                                'aags_reduce_motion',
-                                String(value)
-                            );
-
-                            window.dispatchEvent(
-                                new Event(
-                                    'aags-preferences-changed'
-                                )
-                            );
-
-                        }}
-                    />
-
-                </PreferenceRow>
-
-            </div>
-
-        </SettingsCard>
+        </Panel>
     );
 };
 
 
-/* =========================================================
-   REGIONAL
-========================================================= */
+const RegionalSection = ({ preferences, savePreferences, savingPrefKeys }) => (
+    <Panel
+        title="Language and regional preferences"
+        description="Choose the language and regional formats used by supported AAGS features."
+        icon={Globe}
+    >
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <Select
+                label="Language"
+                value="English"
+                disabled
+                options={[
+                    { value: 'English', label: 'English' },
+                ]}
+            />
 
-const RegionalSection = ({
+            <Select
+                label="Timezone"
+                value={preferences.timezone}
+                disabled={savingPrefKeys.includes('timezone')}
+                onChange={(value) => savePreferences({ timezone: value })}
+                options={[
+                    { value: 'Asia/Colombo', label: 'Sri Lanka (Asia/Colombo)' },
+                    { value: 'Asia/Kolkata', label: 'India (Asia/Kolkata)' },
+                    { value: 'Asia/Dubai', label: 'UAE (Asia/Dubai)' },
+                    { value: 'UTC', label: 'Coordinated Universal Time (UTC)' },
+                ]}
+            />
+
+            <Select
+                label="Date format"
+                value={preferences.date_format}
+                disabled={savingPrefKeys.includes('date_format')}
+                onChange={(value) => savePreferences({ date_format: value })}
+                options={[
+                    { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
+                    { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
+                    { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY' },
+                ]}
+            />
+        </div>
+
+        <div className="mt-6 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+                <Calendar className="h-4 w-4" />
+                Date format preview
+            </div>
+            <p className="mt-2 text-lg font-semibold">
+                {formatDate(
+                    new Date(),
+                    preferences.date_format,
+                    preferences.timezone
+                )}
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                Preview based on your selected date format and timezone.
+            </p>
+        </div>
+
+        <p className="mt-5 text-xs leading-5 text-[var(--color-text-muted)]">
+            Language is currently available in English only. Timezone and
+            date-format preferences are saved to your account.
+        </p>
+    </Panel>
+);
+
+
+const MeetingsSection = ({
     preferences,
     savePreferences,
+    savingPrefKeys,
+    showNotice,
+    accessToken,
 }) => {
+    const remindersEnabled = preferences.meeting_reminders_enabled;
+    const reminderMinutes = preferences.meeting_reminder_minutes;
 
-    return (
-        <SettingsCard
-            title="Regional Preferences"
-            description="Set language and regional display preferences."
-            icon={Globe}
-        >
-
-            <div className="space-y-6">
-
-                <SelectField
-                    label="Preferred language"
-                    value={
-                        preferences.language ||
-                        'English'
-                    }
-                    options={[
-                        'English',
-                        'Sinhala',
-                        'Tamil',
-                    ]}
-                    onChange={(value) =>
-                        savePreferences({
-                            language: value,
-                        })
-                    }
-                />
-
-                <SelectField
-                    label="Timezone"
-                    value={
-                        preferences.timezone ||
-                        'Asia/Colombo'
-                    }
-                    options={[
-                        'Asia/Colombo',
-                        'Asia/Kolkata',
-                        'Asia/Dubai',
-                        'UTC',
-                    ]}
-                    onChange={(value) =>
-                        savePreferences({
-                            timezone: value,
-                        })
-                    }
-                />
-
-                <SelectField
-                    label="Date format"
-                    value={
-                        preferences.date_format ||
-                        'DD/MM/YYYY'
-                    }
-                    options={[
-                        'DD/MM/YYYY',
-                        'YYYY-MM-DD',
-                        'MM/DD/YYYY',
-                    ]}
-                    onChange={(value) =>
-                        savePreferences({
-                            date_format: value,
-                        })
-                    }
-                />
-
-            </div>
-
-        </SettingsCard>
+    const savingReminders = savingPrefKeys.includes(
+        'meeting_reminders_enabled'
     );
-};
 
+    const savingMinutes = savingPrefKeys.includes(
+        'meeting_reminder_minutes'
+    );
 
-/* =========================================================
-   ACADEMIC
-========================================================= */
+    const [calendarStatus, setCalendarStatus] = useState({
+        loading: true,
+        connected: false,
+        calendar: null,
+    });
 
-const AcademicSection = ({
-    profile,
-}) => {
+    const [connectingCalendar, setConnectingCalendar] = useState(false);
+    const [disconnectingCalendar, setDisconnectingCalendar] = useState(false);
 
-    const courses =
-        profile?.courses || [];
+    const fetchCalendarStatus = useCallback(async () => {
+        if (!accessToken) {
+            setCalendarStatus({
+                loading: false,
+                connected: false,
+                calendar: null,
+            });
+            return;
+        }
+
+        try {
+            setCalendarStatus((previous) => ({
+                ...previous,
+                loading: true,
+            }));
+
+            const response = await fetch(
+                `${API_BASE}/calendar/google/status`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                }
+            );
+
+            const data = await readResponse(response);
+
+            setCalendarStatus({
+                loading: false,
+                connected: Boolean(data.connected),
+                calendar: data.calendar || null,
+            });
+        } catch (error) {
+            setCalendarStatus({
+                loading: false,
+                connected: false,
+                calendar: null,
+            });
+
+            showNotice('error', error.message);
+        }
+    }, [accessToken, showNotice]);
+
+    useEffect(() => {
+        fetchCalendarStatus();
+
+        const params = new URLSearchParams(window.location.search);
+        const calendarResult = params.get('calendar');
+
+        if (calendarResult === 'connected') {
+            showNotice(
+                'success',
+                'Google Calendar has been connected successfully.'
+            );
+            window.history.replaceState(
+                {},
+                document.title,
+                window.location.pathname
+            );
+        } else if (calendarResult === 'cancelled') {
+            showNotice(
+                'error',
+                'Google Calendar authorization was cancelled.'
+            );
+            window.history.replaceState(
+                {},
+                document.title,
+                window.location.pathname
+            );
+        } else if (calendarResult === 'error') {
+            showNotice(
+                'error',
+                'Google Calendar connection failed. Please try again.'
+            );
+            window.history.replaceState(
+                {},
+                document.title,
+                window.location.pathname
+            );
+        }
+    }, [fetchCalendarStatus, showNotice]);
+
+    const connectGoogleCalendar = async () => {
+        if (connectingCalendar) return;
+
+        try {
+            setConnectingCalendar(true);
+
+            const response = await fetch(
+                `${API_BASE}/calendar/google/connect`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                }
+            );
+
+            const data = await readResponse(response);
+
+            if (!data.authUrl) {
+                throw new Error('Google authorization URL was not returned.');
+            }
+
+            window.location.assign(data.authUrl);
+        } catch (error) {
+            showNotice('error', error.message);
+            setConnectingCalendar(false);
+        }
+    };
+
+    const disconnectGoogleCalendar = async () => {
+        if (disconnectingCalendar) return;
+
+        const confirmed = window.confirm(
+            'Disconnect Google Calendar from your AAGS account?'
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setDisconnectingCalendar(true);
+
+            const response = await fetch(
+                `${API_BASE}/calendar/google/disconnect`,
+                {
+                    method: 'DELETE',
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                }
+            );
+
+            const data = await readResponse(response);
+
+            setCalendarStatus({
+                loading: false,
+                connected: false,
+                calendar: null,
+            });
+
+            showNotice(
+                'success',
+                data.message || 'Google Calendar disconnected successfully.'
+            );
+        } catch (error) {
+            showNotice('error', error.message);
+        } finally {
+            setDisconnectingCalendar(false);
+        }
+    };
 
     return (
-        <SettingsCard
-            title="Academic Information"
-            description="Academic information associated with your AAGS account."
-            icon={GraduationCap}
-        >
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-
-                <AcademicInfo
-                    label="Role"
-                    value={profile?.role}
-                />
-
-                <AcademicInfo
-                    label="Department"
-                    value={
-                        profile?.department_name ||
-                        'Not assigned'
-                    }
-                />
-
-                <AcademicInfo
-                    label="User ID"
-                    value={profile?.user_id}
-                />
-
-                {profile?.role ===
-                    'Student' && (
-
-                    <AcademicInfo
-                        label="Enrolled courses"
-                        value={courses.length}
+        <>
+            <Panel
+                title="Meeting reminders"
+                description="Configure reminders for your AAGS meeting requests and scheduled meetings."
+                icon={CalendarDays}
+            >
+                <PreferenceRow
+                    title="Enable meeting reminders"
+                    description="Allow AAGS to use your reminder preference for upcoming meetings."
+                >
+                    <Switch
+                        checked={remindersEnabled}
+                        disabled={savingReminders}
+                        label="Enable meeting reminders"
+                        onChange={(value) =>
+                            savePreferences({
+                                meeting_reminders_enabled: value,
+                            })
+                        }
                     />
+                </PreferenceRow>
 
-                )}
+                <div className="border-b border-[var(--color-border-subtle)] py-4">
+                    <div className="mb-4">
+                        <p className="text-sm font-semibold">
+                            Reminder timing
+                        </p>
 
-            </div>
-
-            {profile?.role ===
-                'Student' && (
-
-                <div>
-
-                    <div className="flex items-center gap-2 mb-4">
-
-                        <BookOpen className="w-5 h-5" />
-
-                        <h3 className="font-semibold">
-                            Enrolled Courses
-                        </h3>
-
+                        <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">
+                            Choose how long before a scheduled meeting you
+                            would like to receive a reminder.
+                        </p>
                     </div>
 
-                    {courses.length === 0 ? (
-
-                        <div className="p-5 rounded-xl bg-white/5 border border-white/10 text-white/50">
-                            No enrolled courses found.
-                        </div>
-
-                    ) : (
-
-                        <div className="space-y-2">
-
-                            {courses.map(
-                                (course) => (
-
-                                    <div
-                                        key={
-                                            course.course_id
-                                        }
-                                        className="p-4 rounded-xl bg-white/5 border border-white/10 flex flex-col md:flex-row md:items-center gap-3"
-                                    >
-
-                                        <div className="font-semibold min-w-24">
-                                            {
-                                                course.course_code
-                                            }
-                                        </div>
-
-                                        <div className="flex-1">
-                                            {
-                                                course.course_name
-                                            }
-                                        </div>
-
-                                        <div className="text-sm text-white/45">
-                                            {
-                                                course.credit
-                                            }{' '}
-                                            credits
-                                        </div>
-
-                                        <div className="text-sm text-white/45">
-                                            {
-                                                course.semester
-                                            }
-                                        </div>
-
-                                    </div>
-
-                                )
-                            )}
-
-                        </div>
-
-                    )}
-
+                    <div className="max-w-sm">
+                        <Select
+                            label="Remind me before"
+                            value={String(reminderMinutes)}
+                            disabled={!remindersEnabled || savingMinutes}
+                            onChange={(value) =>
+                                savePreferences({
+                                    meeting_reminder_minutes: Number(value),
+                                })
+                            }
+                            options={[
+                                { value: '5', label: '5 minutes before' },
+                                { value: '10', label: '10 minutes before' },
+                                { value: '15', label: '15 minutes before' },
+                                { value: '30', label: '30 minutes before' },
+                                { value: '60', label: '1 hour before' },
+                            ]}
+                        />
+                    </div>
                 </div>
 
-            )}
+                <div className="mt-5 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70 p-4">
+                    <div className="flex items-start gap-3">
+                        <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-text-secondary)]" />
 
-        </SettingsCard>
-    );
-};
+                        <div>
+                            <p className="text-sm font-semibold">
+                                Your reminder preference
+                            </p>
 
+                            <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">
+                                {remindersEnabled
+                                    ? `You have enabled meeting reminders, set for ${reminderMinutes} minutes before a meeting.`
+                                    : 'Meeting reminders are currently disabled.'}
+                            </p>
+                        </div>
+                    </div>
+                </div>
 
-/* =========================================================
-   MEETINGS
-========================================================= */
+                <p className="mt-5 text-xs leading-5 text-[var(--color-text-muted)]">
+                    AAGS uses your saved reminder preferences through its
+                    existing meeting reminder scheduler and in-app
+                    notification workflow.
+                </p>
+            </Panel>
 
-const MeetingsSection = () => {
-
-    return (
-        <SettingsCard
-            title="Meeting Preferences"
-            description="Configure how you receive meeting-related information."
-            icon={CalendarDays}
-        >
-
-            <PreferenceRow
-                title="Meeting reminders"
-                description="Meeting reminder preferences will be connected to the AAGS calendar system."
-            >
-
-                <span className="px-3 py-1 rounded-full bg-yellow-400/10 text-yellow-200 text-xs">
-                    Coming soon
-                </span>
-
-            </PreferenceRow>
-
-            <PreferenceRow
+            <Panel
                 title="Calendar integration"
-                description="Automatically add approved meetings to your calendar."
+                description="Connect your Google account to synchronize AAGS meetings with your calendar."
+                icon={Calendar}
             >
-
-                <span className="px-3 py-1 rounded-full bg-yellow-400/10 text-yellow-200 text-xs">
-                    Coming soon
-                </span>
-
-            </PreferenceRow>
-
-        </SettingsCard>
-    );
-};
-
-
-/* =========================================================
-   PRIVACY
-========================================================= */
-
-const PrivacySection = () => {
-
-    return (
-        <SettingsCard
-            title="Privacy"
-            description="Control how your information is handled within AAGS."
-            icon={Lock}
-        >
-
-            <PreferenceRow
-                title="Profile visibility"
-                description="Your name and role may be visible to authorized AAGS users when required for academic workflows."
-            >
-
-                <span className="text-sm text-white/50">
-                    System controlled
-                </span>
-
-            </PreferenceRow>
-
-            <PreferenceRow
-                title="Email visibility"
-                description="Email addresses are used for account communication and authorized academic workflows."
-            >
-
-                <span className="text-sm text-white/50">
-                    System controlled
-                </span>
-
-            </PreferenceRow>
-
-            <div className="mt-6 p-4 rounded-xl bg-white/5 border border-white/10">
-
-                <p className="text-sm text-white/60">
-                    Sensitive information such as medical submissions is
-                    protected by AAGS role-based access controls.
-                </p>
-
-            </div>
-
-        </SettingsCard>
-    );
-};
-
-
-/* =========================================================
-   ACCESSIBILITY
-========================================================= */
-
-const AccessibilitySection = () => {
-
-    const [largeText, setLargeText] =
-        useState(
-            localStorage.getItem(
-                'aags_large_text'
-            ) === 'true'
-        );
-
-    const [reduceMotion, setReduceMotion] =
-        useState(
-            localStorage.getItem(
-                'aags_reduce_motion'
-            ) === 'true'
-        );
-
-    const updateLargeText = (value) => {
-
-        setLargeText(value);
-
-        localStorage.setItem(
-            'aags_large_text',
-            String(value)
-        );
-
-        window.dispatchEvent(
-            new Event(
-                'aags-preferences-changed'
-            )
-        );
-    };
-
-    const updateReduceMotion = (value) => {
-
-        setReduceMotion(value);
-
-        localStorage.setItem(
-            'aags_reduce_motion',
-            String(value)
-        );
-
-        window.dispatchEvent(
-            new Event(
-                'aags-preferences-changed'
-            )
-        );
-    };
-
-    return (
-        <SettingsCard
-            title="Accessibility"
-            description="Make AAGS easier and more comfortable to use."
-            icon={Eye}
-        >
-
-            <PreferenceRow
-                title="Larger interface text"
-                description="Increase the default interface text size."
-            >
-
-                <Toggle
-                    checked={largeText}
-                    onChange={updateLargeText}
-                />
-
-            </PreferenceRow>
-
-            <PreferenceRow
-                title="Reduce motion"
-                description="Reduce interface animations and transitions."
-            >
-
-                <Toggle
-                    checked={reduceMotion}
-                    onChange={updateReduceMotion}
-                />
-
-            </PreferenceRow>
-
-            <PreferenceRow
-                title="Keyboard navigation"
-                description="AAGS interfaces are designed to remain keyboard accessible."
-            >
-
-                <span className="text-green-300 text-sm">
-                    Supported
-                </span>
-
-            </PreferenceRow>
-
-        </SettingsCard>
-    );
-};
-
-
-/* =========================================================
-   DATA
-========================================================= */
-
-const DataSection = () => {
-
-    return (
-        <SettingsCard
-            title="My Data"
-            description="Information associated with your AAGS account."
-            icon={Database}
-        >
-
-            <DataItem
-                title="Profile information"
-                description="Name, email, role and institutional information."
-            />
-
-            <DataItem
-                title="Academic information"
-                description="Courses, attendance and academic records associated with your account."
-            />
-
-            <DataItem
-                title="Meetings"
-                description="Meeting requests and scheduling records."
-            />
-
-            <DataItem
-                title="Notifications"
-                description="Notifications delivered to your AAGS account."
-            />
-
-            <div className="mt-6 p-4 rounded-xl bg-yellow-400/5 border border-yellow-400/10">
-
-                <p className="text-sm text-yellow-100/70">
-                    Data export functionality can be connected to the
-                    backend when the AAGS data-export API is implemented.
-                </p>
-
-            </div>
-
-        </SettingsCard>
-    );
-};
-
-
-/* =========================================================
-   HELP
-========================================================= */
-
-const HelpSection = () => {
-
-    return (
-        <SettingsCard
-            title="Help & Support"
-            description="Get assistance with using AAGS."
-            icon={HelpCircle}
-        >
-
-            <SupportItem
-                title="AAGS User Guide"
-                description="Learn how to use the major AAGS modules."
-            />
-
-            <SupportItem
-                title="Frequently Asked Questions"
-                description="Find answers to common questions."
-            />
-
-            <SupportItem
-                title="Report a problem"
-                description="Report technical problems to the AAGS administrator."
-            />
-
-            <SupportItem
-                title="Contact administrator"
-                description="Contact the system administrator for account-related assistance."
-            />
-
-        </SettingsCard>
-    );
-};
-
-
-/* =========================================================
-   ABOUT
-========================================================= */
-
-const AboutSection = () => {
-
-    return (
-        <SettingsCard
-            title="About AAGS"
-            description="Information about the Academic & Administrative Governance System."
-            icon={Info}
-        >
-
-            <div className="text-center py-8">
-
-                <div className="w-20 h-20 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-2xl font-bold">
-                    A
-                </div>
-
-                <h2 className="text-2xl font-bold mt-5">
-                    AAGS
-                </h2>
-
-                <p className="text-white/50 mt-1">
-                    Academic & Administrative Governance System
-                </p>
-
-                <div className="mt-6 space-y-2 text-sm text-white/50">
-
-                    <p>
-                        University of Colombo
-                    </p>
-
-                    <p>
-                        Faculty of Technology
-                    </p>
-
-                    <p>
-                        Department of Information & Communication Technology
-                    </p>
-
-                </div>
-
-                <div className="mt-6">
-
-                    <span className="px-3 py-1 rounded-full bg-white/10 text-white/60 text-xs">
-                        Version 1.0.0
-                    </span>
-
-                </div>
-
-            </div>
-
-        </SettingsCard>
-    );
-};
-
-
-/* =========================================================
-   REUSABLE COMPONENTS
-========================================================= */
-
-const SettingsCard = ({
-    title,
-    description,
-    icon: Icon,
-    children,
-}) => {
-
-    return (
-        <section className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl overflow-hidden">
-
-            <div className="px-6 py-5 border-b border-white/10 flex items-start gap-4">
-
-                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
-
-                    <Icon className="w-5 h-5" />
-
-                </div>
-
-                <div>
-
-                    <h2 className="text-lg font-semibold">
-                        {title}
-                    </h2>
-
-                    <p className="text-sm text-white/50 mt-1">
-                        {description}
-                    </p>
-
-                </div>
-
-            </div>
-
-            <div className="p-6">
-                {children}
-            </div>
-
-        </section>
-    );
-};
-
-
-/* =========================================================
-   INFO ROW
-========================================================= */
-
-const InfoRow = ({
-    icon: Icon,
-    label,
-    value,
-}) => {
-
-    return (
-        <div className="py-4 border-b border-white/10 flex items-start gap-3">
-
-            <Icon className="w-4 h-4 mt-0.5 text-white/40 shrink-0" />
-
-            <div className="min-w-0">
-
-                <p className="text-xs uppercase tracking-wide text-white/35">
-                    {label}
-                </p>
-
-                <p className="text-sm text-white/85 mt-1 break-words">
-                    {value || '—'}
-                </p>
-
-            </div>
-
-        </div>
-    );
-};
-
-
-/* =========================================================
-   ACADEMIC INFO
-========================================================= */
-
-const AcademicInfo = ({
-    label,
-    value,
-}) => {
-
-    return (
-        <div className="p-4 rounded-xl bg-white/5 border border-white/10">
-
-            <p className="text-xs uppercase tracking-wide text-white/35">
-                {label}
-            </p>
-
-            <p className="mt-1 font-medium">
-                {value || '—'}
-            </p>
-
-        </div>
-    );
-};
-
-
-/* =========================================================
-   PREFERENCE ROW
-========================================================= */
-
-const PreferenceRow = ({
-    title,
-    description,
-    children,
-}) => {
-
-    return (
-        <div className="py-5 border-b border-white/10 flex items-center justify-between gap-5">
-
-            <div>
-
-                <h3 className="font-medium">
-                    {title}
-                </h3>
-
-                <p className="text-sm text-white/45 mt-1 max-w-2xl">
-                    {description}
-                </p>
-
-            </div>
-
-            <div className="shrink-0">
-                {children}
-            </div>
-
-        </div>
-    );
-};
-
-
-/* =========================================================
-   TOGGLE
-========================================================= */
-
-const Toggle = ({
-    checked,
-    onChange,
-}) => {
-
-    return (
-        <button
-            type="button"
-            onClick={() =>
-                onChange(!checked)
-            }
-            className={`relative w-12 h-6 rounded-full transition ${
-                checked
-                    ? 'bg-white'
-                    : 'bg-white/20'
-            }`}
-        >
-
-            <span
-                className={`absolute top-1 w-4 h-4 rounded-full transition ${
-                    checked
-                        ? 'left-7 bg-[#051E3D]'
-                        : 'left-1 bg-white/60'
-                }`}
-            />
-
-        </button>
-    );
-};
-
-
-/* =========================================================
-   THEME BUTTON
-========================================================= */
-
-const ThemeButton = ({
-    icon: Icon,
-    label,
-    active,
-    onClick,
-}) => {
-
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            className={`p-4 rounded-xl border flex items-center gap-3 transition ${
-                active
-                    ? 'bg-white/15 border-white/30'
-                    : 'bg-white/5 border-white/10 hover:bg-white/10'
-            }`}
-        >
-
-            <Icon className="w-5 h-5" />
-
-            <span className="text-sm">
-                {label}
-            </span>
-
-            {active && (
-                <Check className="w-4 h-4 ml-auto" />
-            )}
-
-        </button>
-    );
-};
-
-
-/* =========================================================
-   INPUT FIELD
-========================================================= */
-
-const InputField = ({
-    label,
-    type = 'text',
-    value,
-    onChange,
-}) => {
-
-    return (
-        <div>
-
-            <label className="block text-sm font-medium text-white/80 mb-2">
-                {label}
-            </label>
-
-            <input
-                type={type}
-                value={value}
-                onChange={(e) =>
-                    onChange(
-                        e.target.value
-                    )
-                }
-                className="w-full bg-[#071B38] border border-white/15 rounded-xl px-4 py-3 text-white outline-none focus:border-white/30"
-            />
-
-        </div>
-    );
-};
-
-
-/* =========================================================
-   PASSWORD FIELD
-========================================================= */
-
-const PasswordField = ({
-    label,
-    value,
-    visible,
-    setVisible,
-    onChange,
-}) => {
-
-    return (
-        <div>
-
-            <label className="block text-sm font-medium text-white/80 mb-2">
-                {label}
-            </label>
-
-            <div className="relative">
-
-                <input
-                    type={
-                        visible
-                            ? 'text'
-                            : 'password'
-                    }
-                    value={value}
-                    onChange={(e) =>
-                        onChange(
-                            e.target.value
-                        )
-                    }
-                    className="w-full bg-[#071B38] border border-white/15 rounded-xl px-4 py-3 pr-12 text-white outline-none focus:border-white/30"
-                />
-
-                <button
-                    type="button"
-                    onClick={() =>
-                        setVisible(
-                            !visible
-                        )
-                    }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white"
-                >
-
-                    {visible ? (
-                        <EyeOff className="w-5 h-5" />
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)]">
+                            <Calendar className="h-5 w-5 text-[var(--color-text-secondary)]" />
+                        </div>
+
+                        <div>
+                            <p className="text-sm font-semibold">
+                                Google Calendar
+                            </p>
+
+                            <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">
+                                Synchronize your confirmed AAGS meetings
+                                with your connected Google Calendar.
+                            </p>
+                        </div>
+                    </div>
+
+                    {calendarStatus.loading ? (
+                        <span className="inline-flex w-fit items-center gap-2 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Checking status...
+                        </span>
+                    ) : calendarStatus.connected ? (
+                        <span className="inline-flex w-fit items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
+                            <Check className="h-3.5 w-3.5" />
+                            Connected
+                        </span>
                     ) : (
-                        <Eye className="w-5 h-5" />
+                        <span className="inline-flex w-fit items-center gap-2 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                            Not connected
+                        </span>
                     )}
+                </div>
 
-                </button>
+                {calendarStatus.connected && (
+                    <div className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+                        <div className="flex items-start gap-3">
+                            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-300" />
 
-            </div>
+                            <div>
+                                <p className="text-sm font-semibold">
+                                    Google account connected
+                                </p>
 
-        </div>
-    );
-};
+                                <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">
+                                    Your AAGS account is authorized to
+                                    access Google Calendar.
+                                </p>
 
-
-/* =========================================================
-   SELECT FIELD
-========================================================= */
-
-const SelectField = ({
-    label,
-    value,
-    options,
-    onChange,
-}) => {
-
-    return (
-        <div>
-
-            <label className="block text-sm font-medium text-white/80 mb-2">
-                {label}
-            </label>
-
-            <select
-                value={value}
-                onChange={(e) =>
-                    onChange(
-                        e.target.value
-                    )
-                }
-                className="w-full bg-[#071B38] border border-white/15 rounded-xl px-4 py-3 text-white outline-none"
-            >
-
-                {options.map(
-                    (option) => (
-                        <option
-                            key={option}
-                            value={option}
-                        >
-                            {option}
-                        </option>
-                    )
+                                <p className="mt-2 text-xs text-[var(--color-text-muted)]">
+                                    Calendar: {calendarStatus.calendar?.calendar_id || 'primary'}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
                 )}
 
-            </select>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                    <button
+                        type="button"
+                        onClick={fetchCalendarStatus}
+                        disabled={calendarStatus.loading}
+                        className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-3.5 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-surface-subtle)] disabled:opacity-50"
+                    >
+                        <RefreshCw className={`h-4 w-4 ${calendarStatus.loading ? 'animate-spin' : ''}`} />
+                        Refresh status
+                    </button>
 
-        </div>
+                    {calendarStatus.connected ? (
+                        <button
+                            type="button"
+                            onClick={disconnectGoogleCalendar}
+                            disabled={disconnectingCalendar || calendarStatus.loading}
+                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-500/15 disabled:opacity-50 dark:text-red-300"
+                        >
+                            {disconnectingCalendar
+                                ? <Loader2 className="h-4 w-4 animate-spin" />
+                                : <LogOut className="h-4 w-4" />
+                            }
+                            {disconnectingCalendar
+                                ? 'Disconnecting...'
+                                : 'Disconnect Google Calendar'}
+                        </button>
+                    ) : (
+                        <PrimaryButton
+                            onClick={connectGoogleCalendar}
+                            loading={connectingCalendar}
+                            disabled={calendarStatus.loading}
+                        >
+                            <Calendar className="h-4 w-4" />
+                            Connect Google Calendar
+                        </PrimaryButton>
+                    )}
+                </div>
+
+                <p className="mt-5 text-xs leading-5 text-[var(--color-text-muted)]">
+                    You can disconnect your Google account at any time.
+                    Calendar synchronization will be handled by the
+                    respective AAGS meeting pages when that functionality
+                    is enabled.
+                </p>
+            </Panel>
+        </>
     );
 };
 
 
-/* =========================================================
-   DATA ITEM
-========================================================= */
 
-const DataItem = ({
-    title,
-    description,
-}) => {
+const AcademicSection = ({ profile }) => {
+    const courses = profile?.courses || [];
 
     return (
-        <div className="py-5 border-b border-white/10">
+        <>
+            <Panel
+                title="Institutional information"
+                description="Academic and departmental information associated with your account."
+                icon={GraduationCap}
+            >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <InfoTile label="Role" value={profile?.role} icon={Shield} />
+                    <InfoTile label="User ID" value={profile?.user_id} icon={KeyRound} />
+                    <InfoTile label="Department" value={profile?.department_name || 'Not assigned'} icon={Building2} />
+                    {profile?.department_id && (
+                        <InfoTile label="Department ID" value={profile.department_id} icon={Building2} />
+                    )}
+                </div>
+            </Panel>
 
-            <h3 className="font-medium">
-                {title}
-            </h3>
-
-            <p className="text-sm text-white/45 mt-1">
-                {description}
-            </p>
-
-        </div>
+            {profile?.role === 'Student' && (
+                <Panel
+                    title="Enrolled courses"
+                    description={`${courses.length} course${courses.length === 1 ? '' : 's'} returned for your student account.`}
+                    icon={BookOpen}
+                >
+                    {courses.length === 0 ? (
+                        <EmptyState
+                            title="No courses found"
+                            description="There are currently no enrolled courses associated with this account."
+                        />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[550px] text-left text-sm">
+                                <thead>
+                                    <tr className="border-b border-[var(--color-border-default)] text-xs uppercase tracking-wider text-[var(--color-text-muted)]">
+                                        <th className="px-3 py-3 font-semibold">Course</th>
+                                        <th className="px-3 py-3 font-semibold">Course name</th>
+                                        <th className="px-3 py-3 font-semibold">Credits</th>
+                                        <th className="px-3 py-3 font-semibold">Semester</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {courses.map((course) => (
+                                        <tr key={course.course_id} className="border-b border-[var(--color-border-subtle)] last:border-0">
+                                            <td className="px-3 py-4 font-semibold">{course.course_code}</td>
+                                            <td className="px-3 py-4 text-[var(--color-text-secondary)]">{course.course_name}</td>
+                                            <td className="px-3 py-4">{course.credit ?? '—'}</td>
+                                            <td className="px-3 py-4">{course.semester ?? '—'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </Panel>
+            )}
+        </>
     );
 };
 
+const FeatureUnavailable = ({ title, description }) => (
+    <div className="flex items-start gap-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)]/70 p-4">
+        <Info className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-text-muted)]" />
+        <div>
+            <p className="text-sm font-semibold">{title}</p>
+            <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">{description}</p>
+            <span className="mt-3 inline-flex rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-muted)]">
+                Not available yet
+            </span>
+        </div>
+    </div>
+);
 
-/* =========================================================
-   SUPPORT ITEM
-========================================================= */
+const ComingSoonSection = ({ title, description, icon: Icon }) => (
+    <Panel title={title} description={description} icon={Icon}>
+        <FeatureUnavailable
+            title="Meeting settings are not connected"
+            description="The current backend does not expose meeting reminder or calendar preference endpoints. No settings are being simulated or saved here."
+        />
+    </Panel>
+);
 
-const SupportItem = ({
-    title,
-    description,
-}) => {
+const PrivacySection = () => (
+    <Panel
+        title="Account information"
+        description="How account information is used within AAGS."
+        icon={Lock}
+    >
+        <div className="space-y-4">
+            <InfoBlock
+                title="Profile information"
+                description="Your name, email address, and role are used to identify your account within the system."
+            />
+            <InfoBlock
+                title="Institutional information"
+                description="Departmental and academic information is used by authorized AAGS workflows."
+            />
+            <InfoBlock
+                title="Role-based access"
+                description="Access to protected modules and records is controlled by the authenticated user's role and backend authorization."
+            />
+            <InfoBlock
+                title="Sensitive records"
+                description="Medical and other restricted records should only be accessible through the relevant authorized backend permissions."
+            />
+        </div>
+    </Panel>
+);
 
-    return (
-        <button
-            type="button"
-            className="w-full text-left py-5 border-b border-white/10 hover:bg-white/5 transition px-2 rounded-xl"
+const InfoBlock = ({ title, description }) => (
+    <div className="border-b border-[var(--color-border-subtle)] pb-4 last:border-0 last:pb-0">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">{description}</p>
+    </div>
+);
+
+const AccessibilitySection = ({ largeText, reduceMotion, updateAccessibility }) => (
+    <Panel
+        title="Accessibility preferences"
+        description="Adjust the interface to make AAGS more comfortable to use."
+        icon={Eye}
+    >
+        <PreferenceRow
+            title="Larger interface text"
+            description="Enable the larger-text preference across supported AAGS styles."
         >
+            <Switch
+                checked={largeText}
+                label="Larger interface text"
+                onChange={(value) => updateAccessibility('largeText', value)}
+            />
+        </PreferenceRow>
 
-            <h3 className="font-medium">
-                {title}
-            </h3>
+        <PreferenceRow
+            title="Reduce animations"
+            description="Reduce decorative motion and transitions where supported."
+            last
+        >
+            <Switch
+                checked={reduceMotion}
+                label="Reduce animations"
+                onChange={(value) => updateAccessibility('reduceMotion', value)}
+            />
+        </PreferenceRow>
+    </Panel>
+);
 
-            <p className="text-sm text-white/45 mt-1">
-                {description}
-            </p>
 
-        </button>
-    );
-};
+const DataSection = ({ profile, onExport }) => (
+    <Panel
+        title="Your data"
+        description="Review and export the information associated with your AAGS account."
+        icon={Database}
+    >
+        <div className="space-y-4">
+            <InfoBlock
+                title="Profile information"
+                description="Your account identity, email address, role, department, and profile picture URL."
+            />
 
+            <InfoBlock
+                title="Academic information"
+                description={
+                    profile?.role === 'Student'
+                        ? "Your department, academic details, and enrolled courses."
+                        : "Your departmental and institutional account information, where applicable."
+                }
+            />
 
-/* =========================================================
-   LOADING
-========================================================= */
+            <InfoBlock
+                title="Preferences"
+                description="Your notification, theme, language, timezone, date-format, and accessibility preferences."
+            />
 
-const SettingsLoading = () => {
-
-    return (
-        <div className="bg-white/10 border border-white/20 rounded-2xl p-10 text-center">
-
-            <div className="animate-pulse text-white/50">
-                Loading settings...
-            </div>
-
+            <InfoBlock
+                title="System activity"
+                description="Administrative audit records and other system activity are not included in this account export."
+            />
         </div>
-    );
-};
 
+        <div className="mt-6 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)]/70 p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <div className="flex items-center gap-2">
+                        <Database className="h-5 w-5 text-[var(--color-text-secondary)]" />
+                        <h4 className="text-sm font-semibold">
+                            Download your account data
+                        </h4>
+                    </div>
+
+                    <p className="mt-2 text-sm leading-5 text-[var(--color-text-muted)]">
+                        Download your available account information and preferences
+                        as an Excel workbook (.xlsx). Student exports also include
+                        enrolled course information.
+                    </p>
+                </div>
+
+                <PrimaryButton onClick={onExport}>
+                    <Download className="h-4 w-4" />
+                    Download 
+                </PrimaryButton>
+            </div>
+        </div>
+    </Panel>
+);
+
+
+const HelpSection = () => (
+    <Panel
+        title="Help and support"
+        description="Information about getting assistance with AAGS."
+        icon={HelpCircle}
+    >
+        <div className="space-y-4">
+            <InfoBlock title="Account access" description="Contact your AAGS administrator if you cannot sign in or believe your account role is incorrect." />
+            <InfoBlock title="Profile and preferences" description="You can update your profile and supported preferences from the settings sections." />
+            <InfoBlock title="Technical problems" description="When reporting a problem, include the page name, the action you attempted, and the error message. Do not send your password." />
+        </div>
+
+        <div className="mt-6">
+            <FeatureUnavailable
+                title="Support ticket submission"
+                description="A support-ticket API or verified support contact has not been configured in the supplied backend."
+            />
+        </div>
+    </Panel>
+);
+
+const AboutSection = ({ profile }) => (
+    <Panel
+        title="About AAGS"
+        description="Academic & Administrative Governance System."
+        icon={Info}
+    >
+        <div className="flex flex-col items-center py-6 text-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] text-3xl font-black">
+                A
+            </div>
+            <h3 className="mt-5 text-2xl font-bold tracking-tight">AAGS</h3>
+            <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                Academic & Administrative Governance System
+            </p>
+            <div className="mt-6 space-y-1 text-sm text-[var(--color-text-secondary)]">
+                <p className="font-semibold">University of Colombo</p>
+                <p>Faculty of Technology</p>
+                {profile?.department_name && <p>{profile.department_name}</p>}
+            </div>
+            <span className="mt-6 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                Version 1.0.0
+            </span>
+        </div>
+    </Panel>
+);
+
+const EmptyState = ({ title, description }) => (
+    <div className="rounded-xl border border-dashed border-[var(--color-border-default)] px-5 py-10 text-center">
+        <Database className="mx-auto h-7 w-7 text-[var(--color-text-muted)]" />
+        <p className="mt-3 text-sm font-semibold">{title}</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--color-text-muted)]">{description}</p>
+    </div>
+);
+
+const LoadingPanel = () => (
+    <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] shadow-sm">
+        <div className="text-center">
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-[var(--color-text-muted)]" />
+            <p className="mt-3 text-sm font-medium text-[var(--color-text-secondary)]">Loading your settings...</p>
+        </div>
+    </div>
+);
 
 export default Settings;
