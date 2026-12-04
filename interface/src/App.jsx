@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   BrowserRouter,
   Routes,
@@ -8,6 +8,7 @@ import {
 
 import backgroundVideo from './Assets/BackgroundVideo.mp4';
 import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -55,8 +56,47 @@ import RolesAndPermissions from './pages/Administrator/RoleSettings';
 import DeanDashboard from './pages/Dean/DeanDashboard';
 import DeanMeetingRequests from './pages/Dean/MeetingRequests';
 
+const API_BASE = 'http://localhost:3000/api';
 
+const ThemePreferenceLoader = () => {
+  const { accessToken } = useAuth();
 
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('aags_theme');
+    if (['dark', 'light', 'system'].includes(savedTheme)) {
+      document.documentElement.dataset.theme = savedTheme;
+    }
+
+    if (!accessToken) return undefined;
+
+    let isCurrent = true;
+    const loadThemePreference = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/settings/profile`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to load theme preference');
+        }
+
+        const theme = data.preferences?.theme;
+        if (isCurrent && ['dark', 'light', 'system'].includes(theme)) {
+          document.documentElement.dataset.theme = theme;
+          localStorage.setItem('aags_theme', theme);
+        }
+      } catch (error) {
+        console.error('Theme preference load error:', error);
+      }
+    };
+
+    loadThemePreference();
+    return () => { isCurrent = false; };
+  }, [accessToken]);
+
+  return null;
+};
 
 // =========================================
 // Login
@@ -68,6 +108,7 @@ function App() {
     <AuthProvider>
 
       <BrowserRouter>
+        <ThemePreferenceLoader />
 
         {/* =========================================
             GLOBAL BACKGROUND VIDEO
@@ -79,7 +120,7 @@ function App() {
   loop
   muted
   playsInline
-  className="w-full h-full object-cover blur-md"
+  className="app-background-video w-full h-full object-cover blur-md"
 >
   <source
     src={backgroundVideo}
@@ -88,7 +129,7 @@ function App() {
 </video>
 
           {/* Video Overlay */}
-          <div className="absolute inset-0 bg-black/40" />
+          <div className="app-background-overlay absolute inset-0 bg-black/40" />
 
         </div>
 

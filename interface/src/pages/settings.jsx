@@ -193,6 +193,10 @@ const Settings = () => {
                     ...prev,
                     ...data.preferences,
                 }));
+                if (['dark', 'light', 'system'].includes(data.preferences.theme)) {
+                    document.documentElement.dataset.theme = data.preferences.theme;
+                    localStorage.setItem('aags_theme', data.preferences.theme);
+                }
             }
 
         } catch (err) {
@@ -353,6 +357,11 @@ setProfile((prev) => ({
 
         setPreferences(updated);
 
+        if (changes.theme && ['dark', 'light', 'system'].includes(changes.theme)) {
+            document.documentElement.dataset.theme = changes.theme;
+            localStorage.setItem('aags_theme', changes.theme);
+        }
+
         try {
             setError('');
 
@@ -382,6 +391,10 @@ setProfile((prev) => ({
                     ...prev,
                     ...data.preferences,
                 }));
+                if (['dark', 'light', 'system'].includes(data.preferences.theme)) {
+                    document.documentElement.dataset.theme = data.preferences.theme;
+                    localStorage.setItem('aags_theme', data.preferences.theme);
+                }
             }
 
             setMessage('Preference saved.');

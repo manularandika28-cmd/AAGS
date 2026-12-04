@@ -140,6 +140,7 @@ const Sidenavbar = () => {
   return (
     <aside
       className={`
+        app-sidebar
         shrink-0
           self-stretch
         ${collapsed ? 'w-[80px]' : 'w-[272px]'}
@@ -188,6 +189,7 @@ const Sidenavbar = () => {
         ========================== */
         <div
           className="
+            app-sidebar-panel
             w-64
             min-w-64
             bg-white/10

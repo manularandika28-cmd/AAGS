@@ -86,7 +86,7 @@ export default function HODDashboard() {
   // Loading state
   if (loading) {
     return (
-      <div className="flex h-screen overflow-hidden text-slate-800 font-sans antialiased">
+      <div className="hod-workspace-page hod-dashboard-page flex h-screen overflow-hidden text-slate-800 font-sans antialiased">
         <Sidenavbar />
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
@@ -105,7 +105,7 @@ export default function HODDashboard() {
   // Error state
   if (error) {
     return (
-      <div className="flex h-screen overflow-hidden text-slate-800 font-sans antialiased">
+      <div className="hod-workspace-page hod-dashboard-page flex h-screen overflow-hidden text-slate-800 font-sans antialiased">
         <Sidenavbar />
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
@@ -139,7 +139,7 @@ export default function HODDashboard() {
   const medicalQueue = dashboard?.medicalQueue || [];
 
   return (
-    <div className="flex h-screen overflow-hidden text-slate-800 font-sans antialiased">
+    <div className="hod-workspace-page hod-dashboard-page flex h-screen overflow-hidden text-slate-800 font-sans antialiased">
 
       {/* Sidebar */}
       <Sidenavbar />

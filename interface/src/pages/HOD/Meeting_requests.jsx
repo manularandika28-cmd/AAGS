@@ -160,7 +160,7 @@ export default function MeetingRequests() {
   };
 
   return (
-    <div className="flex min-h-screen text-slate-800 font-sans antialiased">
+    <div className="hod-workspace-page hod-meeting-requests-page flex min-h-screen text-slate-800 font-sans antialiased">
       <Sidenavbar />
       <div className="flex-1 flex flex-col min-h-screen overflow-y-auto">
         <Topnavbar />
