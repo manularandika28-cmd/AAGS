@@ -39,7 +39,6 @@ export default function HODDashboard() {
     let isCurrent = true;
     const fetchDashboard = async () => {
       try {
-        setLoading(true);
         setError('');
         const data = await getHodDashboard();
         if (isCurrent) setDashboard(data);
@@ -52,7 +51,16 @@ export default function HODDashboard() {
     };
 
     fetchDashboard();
-    return () => { isCurrent = false; };
+    const liveRefresh = window.setInterval(fetchDashboard, 15000);
+    const refreshOnVisible = () => {
+      if (document.visibilityState === 'visible') fetchDashboard();
+    };
+    document.addEventListener('visibilitychange', refreshOnVisible);
+    return () => {
+      isCurrent = false;
+      window.clearInterval(liveRefresh);
+      document.removeEventListener('visibilitychange', refreshOnVisible);
+    };
   }, [accessToken, authLoading, refreshKey]);
 
   const exportDashboard = () => {
@@ -137,6 +145,9 @@ export default function HODDashboard() {
   const metrics = dashboard?.metrics || {};
   const modules = dashboard?.modules || [];
   const medicalQueue = dashboard?.medicalQueue || [];
+  const attendanceAverage = Number.isFinite(Number(metrics.attendanceAverage))
+    ? Number(metrics.attendanceAverage).toFixed(1).replace(/\.0$/, '')
+    : '0';
 
   return (
     <div className="hod-workspace-page hod-dashboard-page flex h-screen overflow-hidden text-slate-800 font-sans antialiased">
@@ -199,7 +210,7 @@ export default function HODDashboard() {
                 </span>
 
                 <span className="text-3xl font-black text-slate-900 mt-1 block">
-                  {metrics.attendanceAverage ?? 0}%
+                  {attendanceAverage}%
                 </span>
 
               </div>

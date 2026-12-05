@@ -40,9 +40,21 @@ API.interceptors.request.use(
 
 export async function api(path, options = {}) {
   const token = getStoredToken();
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  const headers = {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+    ...(options.headers || {})
+  };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(API_BASE_URL + path, { ...options, headers });
+  const separator = path.includes('?') ? '&' : '?';
+  const requestPath = path.startsWith('/hod/dashboard')
+    ? `${path}${separator}_=${Date.now()}`
+    : path;
+  const res = await fetch(API_BASE_URL + requestPath, {
+    ...options,
+    headers,
+    cache: 'no-store'
+  });
   let data = {};
   try { data = await res.json(); } catch {}
   if (!res.ok) throw new Error(data.error || data.message || 'Request failed');

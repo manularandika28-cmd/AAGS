@@ -197,11 +197,11 @@ export const getHODDashboard = async (req, res) => {
         h.hod_id,
         h.name AS hod_name,
         l.lecturer_id,
-        l.department_id,
+        COALESCE(h.department_id, l.department_id) AS department_id,
         d.dep_name
       FROM hods h
-      JOIN lecturers l ON h.lecturer_id = l.lecturer_id
-      JOIN departments d ON l.department_id = d.department_id
+      LEFT JOIN lecturers l ON h.lecturer_id = l.lecturer_id
+      JOIN departments d ON d.department_id = COALESCE(h.department_id, l.department_id)
       WHERE h.hod_id = $1 AND h.is_active = true`,
       [hodId]
     );
@@ -249,7 +249,10 @@ export const getHODDashboard = async (req, res) => {
         AND (
           s.start_time IS NULL
           OR s.end_time IS NULL
-          OR (CURRENT_TIME >= s.start_time AND CURRENT_TIME <= s.end_time)
+          OR (
+            CURRENT_TIME >= s.start_time
+            AND CURRENT_TIME <= s.end_time
+          )
         )`,
       [departmentId]
     );
@@ -258,25 +261,34 @@ export const getHODDashboard = async (req, res) => {
       `SELECT
         c.course_id,
         c.course_code AS code,
-        COALESCE(STRING_AGG(DISTINCT l.name, ', '), 'No Lecturer Assigned') AS lecturer,
-        COUNT(DISTINCT e.student_id) AS students,
-        COALESCE(
-          ROUND(
-            100.0 *
-            SUM(CASE WHEN LOWER(ar.status::text) = 'present' THEN 1 ELSE 0 END)
-            / NULLIF(COUNT(ar.attendance_id), 0),
-            1
-          ),
-          0
-        ) AS avg_attendance
+        COALESCE(lc.lecturers, 'No Lecturer Assigned') AS lecturer,
+        COALESCE(ec.student_count, 0) AS students,
+        COALESCE(ac.avg_attendance, 0) AS avg_attendance
       FROM courses c
-      LEFT JOIN course_lecturers cl ON c.course_id = cl.course_id
-      LEFT JOIN lecturers l ON cl.lecturer_id = l.lecturer_id
-      LEFT JOIN enrollments e ON c.course_id = e.course_id
-      LEFT JOIN sessions s ON c.course_id = s.course_id AND s.session_date <= NOW()
-      LEFT JOIN attendance_records ar ON s.session_id = ar.session_id AND e.student_id = ar.student_id
+      LEFT JOIN LATERAL (
+        SELECT STRING_AGG(DISTINCT l.name, ', ') AS lecturers
+        FROM course_lecturers cl
+        JOIN lecturers l ON l.lecturer_id = cl.lecturer_id
+        WHERE cl.course_id = c.course_id
+      ) lc ON true
+      LEFT JOIN LATERAL (
+        SELECT COUNT(DISTINCT e.student_id) AS student_count
+        FROM enrollments e
+        WHERE e.course_id = c.course_id
+      ) ec ON true
+      LEFT JOIN LATERAL (
+        SELECT ROUND(
+          100.0 *
+          SUM(CASE WHEN LOWER(ar.status::text) = 'present' THEN 1 ELSE 0 END)
+          / NULLIF(COUNT(ar.attendance_id), 0),
+          1
+        ) AS avg_attendance
+        FROM sessions s
+        JOIN attendance_records ar ON ar.session_id = s.session_id
+        WHERE s.course_id = c.course_id
+          AND s.session_date <= NOW()
+      ) ac ON true
       WHERE c.department_id = $1
-      GROUP BY c.course_id, c.course_code
       ORDER BY c.course_code`,
       [departmentId]
     );
@@ -306,6 +318,9 @@ export const getHODDashboard = async (req, res) => {
       [departmentId]
     );
 
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     res.json({
       hod: { id: hod.hod_id, name: hod.hod_name },
       department: { id: departmentId, name: hod.dep_name },
