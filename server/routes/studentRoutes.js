@@ -1,24 +1,22 @@
-// server/routes/studentRoutes.js
-import express from 'express';
-import { getStudentDashboardData } from '../controllers/studentController.js';
-import { verifyToken } from '../middleware/authMiddleware.js';
 
+import express from 'express';
 import {
-  getLecturersForBooking,
-  getStudentMeetings,
-  createMeetingRequest,
-  cancelMeetingRequest
-} from '../controllers/studentcontroller.js';
+    getStudentDashboardData,
+    getLecturersForBooking,
+    getStudentMeetings,
+    createMeetingRequest,
+    cancelMeetingRequest,
+    getStudentMedicals,
+    createMedicalSubmission,
+    getAcademicRecords
+} from '../controllers/studentController.js';
+
+import { verifyToken } from '../middleware/authMiddleware.js';
 
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { 
-  getStudentMedicals, 
-  createMedicalSubmission 
-} from '../controllers/studentcontroller.js';
 
-import { getAcademicRecords } from '../controllers/studentcontroller.js';
 
 // Setup file upload storage
 const uploadDir = 'uploads/medicals';

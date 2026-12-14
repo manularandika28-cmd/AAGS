@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import '../../styles/theme.css';
 import '../../styles/components.css';
 import '../../styles/layout.css';
@@ -229,6 +230,9 @@ const FeedbackMessage = ({ message, type = 'error' }) => {
 
 /* Custom dropdown */
 
+
+/* Custom dropdown */
+
 const CustomSelect = ({
   value,
   onChange,
@@ -237,43 +241,117 @@ const CustomSelect = ({
   className = ''
 }) => {
   const [open, setOpen] = useState(false);
+
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const popupRef = useRef(null);
+
+  const [dropdownPosition, setDropdownPosition] = useState({
+    top: 0,
+    left: 0,
+    width: 0,
+    maxHeight: 260
+  });
 
   const selected = options.find(
     (option) => String(option.value) === String(value)
   );
 
+  const updateDropdownPosition = () => {
+    if (!triggerRef.current) return;
+
+    const rect = triggerRef.current.getBoundingClientRect();
+
+    const gap = 8;
+    const maxHeight = 260;
+    const spaceBelow = window.innerHeight - rect.bottom - gap;
+    const spaceAbove = rect.top - gap;
+
+    const openAbove =
+      spaceBelow < Math.min(maxHeight, 180) &&
+      spaceAbove > spaceBelow;
+
+    const availableHeight = Math.max(
+      100,
+      Math.min(
+        maxHeight,
+        openAbove ? spaceAbove : spaceBelow
+      )
+    );
+
+    setDropdownPosition({
+      top: openAbove
+        ? rect.top - availableHeight - gap
+        : rect.bottom + gap,
+      left: rect.left,
+      width: rect.width,
+      maxHeight: availableHeight
+    });
+  };
+
+  const toggleDropdown = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+
+    updateDropdownPosition();
+    setOpen(true);
+  };
+
   useEffect(() => {
+    if (!open) return;
+
     const handleOutsideClick = (event) => {
       if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target)
+        triggerRef.current?.contains(event.target) ||
+        popupRef.current?.contains(event.target)
       ) {
+        return;
+      }
+
+      setOpen(false);
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
         setOpen(false);
       }
     };
 
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') setOpen(false);
+    const handlePositionUpdate = () => {
+      updateDropdownPosition();
     };
 
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('keydown', handleEscape);
 
+    window.addEventListener('resize', handlePositionUpdate);
+    window.addEventListener('scroll', handlePositionUpdate, true);
+
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleEscape);
+
+      window.removeEventListener('resize', handlePositionUpdate);
+      window.removeEventListener('scroll', handlePositionUpdate, true);
     };
-  }, []);
+  }, [open]);
 
   return (
-    <div className={`custom-select w-full ${className}`} ref={containerRef}>
+    <div
+      className={`custom-select w-full ${className}`}
+      ref={containerRef}
+    >
+      {/* DROPDOWN TRIGGER */}
+
       <button
+        ref={triggerRef}
         type="button"
         className="select-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={toggleDropdown}
       >
         <span>{selected?.label || placeholder}</span>
 
@@ -283,36 +361,55 @@ const CustomSelect = ({
         />
       </button>
 
-      {open && (
-        <div className="select-options" role="listbox">
-          {options.map((option) => (
-            <button
-              type="button"
-              key={option.value}
-              role="option"
-              aria-selected={String(option.value) === String(value)}
-              className={`select-option ${
-                String(option.value) === String(value)
-                  ? 'select-option-selected'
-                  : ''
-              }`}
-              onClick={() => {
-                onChange(option.value);
-                setOpen(false);
-              }}
-            >
-              <span>{option.label}</span>
+      {/* PORTAL DROPDOWN */}
 
-              {String(option.value) === String(value) && (
-                <Check size={15} />
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={popupRef}
+            className="select-options"
+            role="listbox"
+            style={{
+              position: 'fixed',
+              top: dropdownPosition.top,
+              left: dropdownPosition.left,
+              width: dropdownPosition.width,
+              maxHeight: dropdownPosition.maxHeight,
+              overflowY: 'auto',
+              zIndex: 999999
+            }}
+          >
+            {options.map((option) => {
+              const isSelected =
+                String(option.value) === String(value);
+
+              return (
+                <button
+                  type="button"
+                  key={option.value}
+                  role="option"
+                  aria-selected={isSelected}
+                  className={`select-option ${
+                    isSelected ? 'select-option-selected' : ''
+                  }`}
+                  onClick={() => {
+                    onChange(option.value);
+                    setOpen(false);
+                  }}
+                >
+                  <span>{option.label}</span>
+
+                  {isSelected && <Check size={15} />}
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
+
 
 /* Form field */
 

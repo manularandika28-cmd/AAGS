@@ -205,3 +205,61 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =========================================
+   AAGS — COMPONENT THEME VARIABLE MAPPING
+========================================= */
+
+:root,
+html[data-theme="light"] {
+  --surface-primary: var(--color-surface-card);
+  --surface-secondary: var(--color-surface-subtle);
+  --surface-hover: rgba(148, 163, 184, 0.14);
+
+  --border-color: var(--color-border-default);
+
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+}
+
+html[data-theme="dark"] {
+  --surface-primary: var(--color-surface-card);
+  --surface-secondary: var(--color-surface-subtle);
+  --surface-hover: rgba(148, 163, 184, 0.12);
+
+  --border-color: var(--color-border-default);
+
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+}
+
+
+/* =========================================
+   AAGS — ACCESSIBILITY PREFERENCES
+========================================= */
+
+/* Larger interface text */
+html.aags-large-text {
+    font-size: 112.5%;
+    
+    --text-h1: 36px;
+    --text-h2: 27px;
+    --text-h3: 20px;
+    --text-card-title: 12px;
+    --text-stat-number: 34px;
+    --text-body-large: 16px;
+    --text-body: 14px;
+    --text-caption: 11px;
+}
+
+/* Reduced motion */
+html.aags-reduce-motion,
+html.aags-reduce-motion *,
+html.aags-reduce-motion *::before,
+html.aags-reduce-motion *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+}

@@ -5,6 +5,7 @@ import {
     updateProfile,
     updatePreferences,
     changePassword,
+    removeProfilePicture,
     updateProfilePicture,
 } from '../controllers/settingsController.js';
 
@@ -42,6 +43,11 @@ router.patch(
     verifyToken,
     uploadProfilePicture.single('profilePicture'),
     updateProfilePicture
+);
+
+router.delete(
+    '/profile-picture', verifyToken, removeProfilePicture
+
 );
 
 export default router;
