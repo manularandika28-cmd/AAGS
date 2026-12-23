@@ -1,319 +1,732 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
 
+import '../../styles/theme.css';
+import '../../styles/components.css';
+import '../../styles/layout.css';
+
 import {
-    Search,
     Clock,
     CheckCircle2,
+    XCircle,
     FileText,
-    ThumbsUp,
-    ThumbsDown,
-    Eye
+    ArrowRight,
+    RefreshCw,
+    Activity,
+    CalendarDays,
+    ClipboardList,
+    Stethoscope,
+    TrendingUp
 } from 'lucide-react';
 
-const MoDashboard = () => {
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('all');
+const API_BASE_URL = 'http://localhost:3000/api/medical-officer';
 
-    // Temporary data until the Medical Officer API is connected.
+const getAuthHeaders = () => {
+    const authSession = JSON.parse(
+        sessionStorage.getItem('authSession') || '{}'
+    );
+
+    return {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authSession.accessToken}`
+    };
+};
+
+const formatDate = (date) => {
+    if (!date) return 'Not available';
+
+    return new Date(date).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Colombo'
+    });
+};
+
+const Button = ({
+    children,
+    variant = 'secondary',
+    onClick,
+    disabled = false,
+    className = ''
+}) => (
+    <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className={`app-button app-button-${variant} ${className}`}
+    >
+        {children}
+    </button>
+);
+
+const MoDashboard = () => {
     const [submissions, setSubmissions] = useState([]);
 
-    const [selectedSubmission, setSelectedSubmission] = useState(null);
-
-    const filteredSubmissions = submissions.filter((item) => {
-        const matchesStatus =
-            statusFilter === 'all' || item.status === statusFilter;
-
-        const search = searchTerm.toLowerCase();
-
-        const matchesSearch =
-            item.studentName.toLowerCase().includes(search) ||
-            item.studentId.toLowerCase().includes(search);
-
-        return matchesStatus && matchesSearch;
+    const [stats, setStats] = useState({
+        pending: 0,
+        approved: 0,
+        total: 0
     });
 
-    const handleReview = (id, status) => {
-        setSubmissions((previous) =>
-            previous.map((item) =>
-                item.id === id ? { ...item, status } : item
-            )
-        );
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [error, setError] = useState('');
 
-        setSelectedSubmission(null);
+    // Fetch dashboard information
+    const fetchDashboard = useCallback(async (isRefresh = false) => {
+        try {
+            if (isRefresh) {
+                setRefreshing(true);
+            } else {
+                setLoading(true);
+            }
+
+            setError('');
+
+            const [statsResponse, submissionsResponse] = await Promise.all([
+                fetch(`${API_BASE_URL}/dashboard-stats`, {
+                    credentials: 'include',
+                    headers: getAuthHeaders()
+                }),
+
+                fetch(`${API_BASE_URL}/submissions`, {
+                    credentials: 'include',
+                    headers: getAuthHeaders()
+                })
+            ]);
+
+            if (!statsResponse.ok || !submissionsResponse.ok) {
+                throw new Error('Unable to load dashboard information.');
+            }
+
+            const statsData = await statsResponse.json();
+            const submissionsData = await submissionsResponse.json();
+
+            setStats({
+                pending: Number(statsData.pending || 0),
+                approved: Number(statsData.approved || 0),
+                total: Number(statsData.total || 0)
+            });
+
+            setSubmissions(
+                Array.isArray(submissionsData) ? submissionsData : []
+            );
+
+        } catch (err) {
+            console.error('Medical Officer Dashboard Error:', err);
+            setError(err.message || 'Something went wrong.');
+
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchDashboard();
+    }, [fetchDashboard]);
+
+    const rejectedCount = submissions.filter(
+        item => item.status === 'rejected'
+    ).length;
+
+    const recentSubmissions = submissions.slice(0, 5);
+
+    // Status badge styling
+    const getStatusStyle = (status) => {
+        switch (status) {
+            case 'approved':
+                return 'status-badge status-success';
+
+            case 'rejected':
+                return 'status-badge status-danger';
+
+            default:
+                return 'status-badge status-pending';
+        }
     };
 
-    const pendingCount = submissions.filter(
-        (item) => item.status === 'pending'
-    ).length;
+    // Dashboard statistics
+    const statCards = [
+        {
+            title: 'Pending Reviews',
+            value: stats.pending,
+            description: 'Require your attention',
+            icon: Clock,
+            color: '#d97706',
+            background: 'color-mix(in srgb, #f59e0b 12%, var(--component-card-bg))'
+        },
+        {
+            title: 'Approved',
+            value: stats.approved,
+            description: 'Successfully verified',
+            icon: CheckCircle2,
+            color: '#059669',
+            background: 'color-mix(in srgb, #10b981 12%, var(--component-card-bg))'
+        },
+        {
+            title: 'Rejected',
+            value: rejectedCount,
+            description: 'Not approved',
+            icon: XCircle,
+            color: '#e11d48',
+            background: 'color-mix(in srgb, #f43f5e 12%, var(--component-card-bg))'
+        },
+        {
+            title: 'Total Submissions',
+            value: stats.total,
+            description: 'All medical records',
+            icon: FileText,
+            color: '#2563eb',
+            background: 'color-mix(in srgb, #3b82f6 12%, var(--component-card-bg))'
+        }
+    ];
 
-    const approvedCount = submissions.filter(
-        (item) => item.status === 'approved'
-    ).length;
+    // Workload breakdown
+    const workloadItems = [
+        {
+            label: 'Pending',
+            value: stats.pending,
+            color: '#d97706'
+        },
+        {
+            label: 'Approved',
+            value: stats.approved,
+            color: '#059669'
+        },
+        {
+            label: 'Rejected',
+            value: rejectedCount,
+            color: '#e11d48'
+        }
+    ];
 
     return (
-        <div className="flex h-screen text-slate-800 font-sans antialiased overflow-hidden">
+        <div className="app-layout">
 
             <Sidenavbar />
 
-            <div className="flex-1 flex flex-col overflow-y-auto">
-            <Topnavbar />
-                <main className="p-8 space-y-6 max-w-7xl w-full">
+            <div className="app-main">
 
-                    {/* HEADER */}
+                <Topnavbar />
 
-                    <div>
-                        <h1 className="text-3xl font-extrabold text-slate-900">
-                            Medical Officer Dashboard
-                        </h1>
+                <main className="page-container admin-page">
 
-                        <p className="text-sm text-slate-500 mt-1">
-                            Review and verify student medical certificates.
-                        </p>
+                    {/* PAGE HEADER */}
+
+                    <div className="page-header">
+
+                        <div className="page-header-content">
+
+                            <div className="flex items-center gap-2 mb-2">
+                                <Stethoscope
+                                    size={17}
+                                    style={{ color: 'var(--component-text-secondary)' }}
+                                />
+
+                                <span
+                                    className="text-xs font-semibold uppercase tracking-wider"
+                                    style={{ color: 'var(--component-text-muted)' }}
+                                >
+                                    Medical Administration
+                                </span>
+                            </div>
+
+                            <h1 className="page-title">
+                                Medical Officer Dashboard
+                            </h1>
+
+                            <p className="page-description">
+                                Monitor student medical submissions and manage verification activities.
+                            </p>
+
+                        </div>
+
+                        <div className="page-header-actions">
+
+                            <Button
+                                variant="secondary"
+                                onClick={() => fetchDashboard(true)}
+                                disabled={loading || refreshing}
+                            >
+                                <RefreshCw
+                                    size={16}
+                                    className={refreshing ? 'animate-spin' : ''}
+                                />
+                                {refreshing ? 'Refreshing...' : 'Refresh'}
+                            </Button>
+
+                            <a
+                                href="/medical-officer/medical-reviews"
+                                className="app-button app-button-primary"
+                            >
+                                <ClipboardList size={16} />
+                                Medical Reviews
+                                <ArrowRight size={15} />
+                            </a>
+
+                        </div>
+
                     </div>
+
+                    {/* ERROR STATE */}
+
+                    {error && (
+
+                        <div className="feedback-error">
+                            <div className="flex items-center justify-between gap-3">
+
+                                <p className="text-sm">
+                                    {error}
+                                </p>
+
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => fetchDashboard(true)}
+                                >
+                                    Try again
+                                </Button>
+
+                            </div>
+                        </div>
+
+                    )}
 
                     {/* STATISTICS */}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <section>
 
-                        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                            <div className="p-3 bg-amber-50 text-amber-500 rounded-lg">
-                                <Clock className="w-6 h-6" />
-                            </div>
+                        <div className="flex items-center justify-between mb-3">
 
                             <div>
-                                <p className="text-xs font-semibold text-slate-500">
-                                    Pending Reviews
-                                </p>
+                                <h2 className="text-base font-bold"
+                                    style={{ color: 'var(--component-text)' }}
+                                >
+                                    Submission Overview
+                                </h2>
 
-                                <p className="text-2xl font-black text-slate-900">
-                                    {pendingCount}
+                                <p className="text-xs mt-1"
+                                    style={{ color: 'var(--component-text-muted)' }}
+                                >
+                                    Current medical submission statistics
                                 </p>
                             </div>
+
+                            <TrendingUp
+                                size={19}
+                                style={{ color: 'var(--component-text-muted)' }}
+                            />
+
                         </div>
 
-                        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                            <div className="p-3 bg-emerald-50 text-emerald-500 rounded-lg">
-                                <CheckCircle2 className="w-6 h-6" />
-                            </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-                            <div>
-                                <p className="text-xs font-semibold text-slate-500">
-                                    Approved
-                                </p>
+                            {statCards.map((card) => {
+                                const Icon = card.icon;
 
-                                <p className="text-2xl font-black text-slate-900">
-                                    {approvedCount}
-                                </p>
-                            </div>
+                                return (
+
+                                    <div
+                                        key={card.title}
+                                        className="stat-card"
+                                        style={{
+                                            borderLeft: `3px solid ${card.color}`
+                                        }}
+                                    >
+
+                                        <div className="flex items-start justify-between gap-3">
+
+                                            <div className="min-w-0">
+
+                                                <p
+                                                    className="text-xs font-semibold"
+                                                    style={{
+                                                        color: 'var(--component-text-secondary)'
+                                                    }}
+                                                >
+                                                    {card.title}
+                                                </p>
+
+                                                <p
+                                                    className="text-2xl font-bold mt-2"
+                                                    style={{
+                                                        color: 'var(--component-text)'
+                                                    }}
+                                                >
+                                                    {loading ? '—' : card.value}
+                                                </p>
+
+                                                <p
+                                                    className="text-xs mt-1"
+                                                    style={{
+                                                        color: 'var(--component-text-muted)'
+                                                    }}
+                                                >
+                                                    {card.description}
+                                                </p>
+
+                                            </div>
+
+                                            <div
+                                                className="p-2.5 rounded-xl shrink-0"
+                                                style={{
+                                                    background: card.background,
+                                                    color: card.color
+                                                }}
+                                            >
+                                                <Icon size={20} />
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+                                );
+                            })}
+
                         </div>
 
-                        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
-                            <div className="p-3 bg-blue-50 text-blue-500 rounded-lg">
-                                <FileText className="w-6 h-6" />
-                            </div>
+                    </section>
 
-                            <div>
-                                <p className="text-xs font-semibold text-slate-500">
-                                    Total Submissions
-                                </p>
+                    {/* WORKLOAD AND PENDING REVIEWS */}
 
-                                <p className="text-2xl font-black text-slate-900">
-                                    {submissions.length}
-                                </p>
-                            </div>
-                        </div>
+                    <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
-                    </div>
+                        {/* WORKLOAD */}
 
-                    {/* MEDICAL REVIEW QUEUE */}
+                        <div className="panel lg:col-span-2">
 
-                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                            <div className="panel-header">
 
-                        <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                                <div>
+                                    <h2 className="panel-title">
+                                        Review Workload
+                                    </h2>
 
-                            <div className="flex items-center gap-2">
-                                <FileText className="w-4 h-4 text-slate-700" />
-
-                                <h3 className="font-bold text-slate-800 text-sm">
-                                    Medical Verification Queue
-                                </h3>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-
-                                <div className="relative">
-                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-
-                                    <input
-                                        type="text"
-                                        placeholder="Search student..."
-                                        value={searchTerm}
-                                        onChange={(e) => setSearchTerm(e.target.value)}
-                                        className="pl-8 pr-3 py-2 w-48 border border-slate-200 rounded-md text-xs outline-none focus:ring-1 focus:ring-slate-300"
-                                    />
+                                    <p className="panel-description">
+                                        Distribution of medical submission statuses
+                                    </p>
                                 </div>
 
-                                <select
-                                    value={statusFilter}
-                                    onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="border border-slate-200 bg-white px-3 py-2 rounded-md text-xs font-semibold text-slate-600 outline-none"
-                                >
-                                    <option value="all">All statuses</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="approved">Approved</option>
-                                    <option value="rejected">Rejected</option>
-                                </select>
+                                <Activity
+                                    size={19}
+                                    className="panel-icon"
+                                />
+
+                            </div>
+
+                            <div className="p-5 space-y-5">
+
+                                {workloadItems.map((item) => {
+
+                                    const percentage = stats.total > 0
+                                        ? Math.round(
+                                            (item.value / stats.total) * 100
+                                        )
+                                        : 0;
+
+                                    return (
+
+                                        <div key={item.label}>
+
+                                            <div className="flex items-center justify-between mb-2">
+
+                                                <span
+                                                    className="text-sm font-medium"
+                                                    style={{
+                                                        color: 'var(--component-text-secondary)'
+                                                    }}
+                                                >
+                                                    {item.label}
+                                                </span>
+
+                                                <span
+                                                    className="text-sm font-semibold"
+                                                    style={{
+                                                        color: 'var(--component-text)'
+                                                    }}
+                                                >
+                                                    {loading
+                                                        ? '—'
+                                                        : `${item.value} (${percentage}%)`
+                                                    }
+                                                </span>
+
+                                            </div>
+
+                                            <div
+                                                className="h-2 rounded-full overflow-hidden"
+                                                style={{
+                                                    background: 'var(--component-subtle-bg)'
+                                                }}
+                                            >
+
+                                                <div
+                                                    className="h-full rounded-full transition-all duration-500"
+                                                    style={{
+                                                        width: `${loading ? 0 : percentage}%`,
+                                                        background: item.color
+                                                    }}
+                                                />
+
+                                            </div>
+
+                                        </div>
+
+                                    );
+
+                                })}
 
                             </div>
 
                         </div>
 
-                        {/* EMPTY STATE */}
+                        {/* PENDING REVIEW SUMMARY */}
 
-                        {filteredSubmissions.length === 0 && (
-                            <div className="p-12 text-center">
+                        <div className="panel flex flex-col">
 
-                                <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                            <div className="panel-header">
 
-                                <p className="text-sm font-semibold text-slate-500">
-                                    No medical submissions available.
+                                <div>
+                                    <h2 className="panel-title">
+                                        Outstanding Reviews
+                                    </h2>
+
+                                    <p className="panel-description">
+                                        Submissions awaiting a decision
+                                    </p>
+                                </div>
+
+                                <Clock
+                                    size={19}
+                                    style={{ color: '#d97706' }}
+                                />
+
+                            </div>
+
+                            <div className="p-5 flex-1 flex flex-col justify-between gap-5">
+
+                                <div>
+
+                                    <p
+                                        className="text-4xl font-bold"
+                                        style={{ color: 'var(--component-text)' }}
+                                    >
+                                        {loading ? '—' : stats.pending}
+                                    </p>
+
+                                    <p
+                                        className="text-xs mt-2"
+                                        style={{ color: 'var(--component-text-muted)' }}
+                                    >
+                                        Medical submissions currently waiting for verification.
+                                    </p>
+
+                                </div>
+
+                                <a
+                                    href="/medical-officer/medical-reviews"
+                                    className="app-button app-button-secondary w-full justify-center"
+                                >
+                                    Review Submissions
+                                    <ArrowRight size={15} />
+                                </a>
+
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    {/* RECENT SUBMISSIONS */}
+
+                    <section className="panel">
+
+                        <div className="panel-header">
+
+                            <div>
+                                <h2 className="panel-title">
+                                    Recent Medical Submissions
+                                </h2>
+
+                                <p className="panel-description">
+                                    Latest student medical records received by the system
+                                </p>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+
+                                <span className="panel-count">
+                                    {recentSubmissions.length} Records
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                        {loading ? (
+
+                            <div className="loading-state">
+                                <div className="loading-spinner" />
+                                <p>Loading recent submissions...</p>
+                            </div>
+
+                        ) : recentSubmissions.length === 0 ? (
+
+                            <div className="empty-state">
+
+                                <FileText
+                                    size={40}
+                                    className="panel-icon"
+                                />
+
+                                <p className="empty-state-title">
+                                    No medical submissions yet
                                 </p>
 
-                                <p className="text-xs text-slate-400 mt-1">
-                                    New submissions awaiting verification will appear here.
+                                <p className="empty-state-description">
+                                    New student submissions will appear here.
                                 </p>
 
                             </div>
+
+                        ) : (
+
+                            <div className="table-wrapper">
+
+                                <table className="data-table">
+
+                                    <thead>
+                                        <tr>
+                                            <th>Student</th>
+                                            <th>Department</th>
+                                            <th>Medical Period</th>
+                                            <th>Submitted</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+
+                                        {recentSubmissions.map((submission) => (
+
+                                            <tr key={submission.submission_id}>
+
+                                                <td>
+                                                    <div className="user-cell">
+
+                                                        <div className="user-avatar">
+                                                            {submission.student_name
+                                                                ?.charAt(0)
+                                                                ?.toUpperCase() || 'S'}
+                                                        </div>
+
+                                                        <div className="user-details">
+
+                                                            <span className="user-name">
+                                                                {submission.student_name}
+                                                            </span>
+
+                                                            <span className="user-email">
+                                                                ID: {submission.student_id}
+                                                            </span>
+
+                                                        </div>
+
+                                                    </div>
+                                                </td>
+
+                                                <td>
+                                                    <span className="role-label">
+                                                        {submission.department || 'Not specified'}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <div className="flex flex-col gap-1">
+
+                                                        <span className="role-label">
+                                                            {formatDate(submission.date_from)}
+                                                        </span>
+
+                                                        <span className="user-email">
+                                                            to {formatDate(submission.date_to)}
+                                                        </span>
+
+                                                    </div>
+                                                </td>
+
+                                                <td>
+                                                    <span className="inline-flex items-center gap-1.5 role-label">
+                                                        <CalendarDays size={13} />
+                                                        {formatDate(submission.submitted_at)}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <span className={`${getStatusStyle(submission.status)} capitalize`}>
+                                                        {submission.status}
+                                                    </span>
+                                                </td>
+
+                                            </tr>
+
+                                        ))}
+
+                                    </tbody>
+
+                                </table>
+
+                            </div>
+
                         )}
 
-                        {/* SUBMISSIONS */}
+                        {!loading && (
 
-                        {filteredSubmissions.map((submission) => (
+                            <div className="panel-footer">
 
-                            <div
-                                key={submission.id}
-                                className="p-6 border-b border-slate-100 last:border-b-0"
-                            >
+                                <p className="table-result-count">
+                                    Showing {recentSubmissions.length} of {submissions.length} submissions
+                                </p>
 
-                                <div className="flex flex-col lg:flex-row justify-between gap-5">
-
-                                    <div className="space-y-2">
-
-                                        <h4 className="font-bold text-slate-900">
-                                            {submission.studentName}
-                                        </h4>
-
-                                        <p className="text-xs text-slate-500">
-                                            Student ID: {submission.studentId}
-                                        </p>
-
-                                        <p className="text-xs text-slate-500">
-                                            Course: {submission.courseCode}
-                                        </p>
-
-                                        <p className="text-xs text-slate-500">
-                                            Medical Period: {submission.dateFrom} - {submission.dateTo}
-                                        </p>
-
-                                        <span className="inline-block text-[11px] font-bold px-3 py-1 rounded-md bg-amber-50 text-amber-600">
-                                            {submission.status}
-                                        </span>
-
-                                    </div>
-
-                                    <div className="flex flex-wrap items-center gap-2">
-
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedSubmission(submission)}
-                                            className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-2 hover:bg-slate-50"
-                                        >
-                                            <Eye className="w-4 h-4" />
-                                            View Details
-                                        </button>
-
-                                        {submission.status === 'pending' && (
-                                            <>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleReview(submission.id, 'approved')}
-                                                    className="px-4 py-2 bg-[#051E3D] text-white rounded-lg text-xs font-semibold flex items-center gap-2 hover:bg-slate-800"
-                                                >
-                                                    <ThumbsUp className="w-4 h-4" />
-                                                    Approve
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleReview(submission.id, 'rejected')}
-                                                    className="px-4 py-2 border border-rose-300 text-rose-600 rounded-lg text-xs font-semibold flex items-center gap-2 hover:bg-rose-50"
-                                                >
-                                                    <ThumbsDown className="w-4 h-4" />
-                                                    Reject
-                                                </button>
-                                            </>
-                                        )}
-
-                                    </div>
-
-                                </div>
+                                <a
+                                    href="/medical-officer/medical-reviews"
+                                    className="text-action"
+                                >
+                                    View all reviews
+                                    <ArrowRight size={14} />
+                                </a>
 
                             </div>
 
-                        ))}
+                        )}
+
+                    </section>
+
+                    {/* FOOTER */}
+
+                    <div
+                        className="flex flex-col sm:flex-row items-center justify-between gap-2 py-2 text-xs"
+                        style={{
+                            color: 'var(--component-text-muted)'
+                        }}
+                    >
+                        <p>
+                            Medical Officer Portal · Faculty of Technology
+                        </p>
+
+                        <p>
+                            Student Medical Verification System
+                        </p>
 
                     </div>
 
                 </main>
 
             </div>
-
-            {/* DETAILS MODAL */}
-
-            {selectedSubmission && (
-                <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-
-                    <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
-
-                        <div className="flex justify-between items-center">
-                            <h2 className="text-lg font-bold text-slate-900">
-                                Medical Submission Details
-                            </h2>
-
-                            <button
-                                type="button"
-                                onClick={() => setSelectedSubmission(null)}
-                                className="text-slate-400 hover:text-slate-700"
-                            >
-                                ✕
-                            </button>
-                        </div>
-
-                        <div className="space-y-2 text-sm text-slate-600">
-                            <p><strong>Student:</strong> {selectedSubmission.studentName}</p>
-                            <p><strong>Student ID:</strong> {selectedSubmission.studentId}</p>
-                            <p><strong>Course:</strong> {selectedSubmission.courseCode}</p>
-                            <p><strong>Period:</strong> {selectedSubmission.dateFrom} - {selectedSubmission.dateTo}</p>
-                            <p><strong>Description:</strong> {selectedSubmission.description}</p>
-                        </div>
-
-                        <div className="flex justify-end">
-                            <button
-                                type="button"
-                                onClick={() => setSelectedSubmission(null)}
-                                className="px-4 py-2 bg-slate-100 rounded-lg text-xs font-semibold"
-                            >
-                                Close
-                            </button>
-                        </div>
-
-                    </div>
-
-                </div>
-            )}
 
         </div>
     );

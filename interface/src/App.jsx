@@ -44,9 +44,12 @@ import RolesAndPermissions from './pages/Administrator/RoleSettings';
 // Dean
 import DeanDashboard from './pages/Dean/DeanDashboard';
 import DeanMeetingRequests from './pages/Dean/MeetingRequests';
+import DeanMedicalConsultations from './pages/Dean/DeanMedicalConsultations';
 
 // Medical Officer
 import MoDashboard from './pages/MedicalOfficer/MoDashboard';
+import MoMedicalReviews from "./pages/MedicalOfficer/MoMedicalReviews";
+
 
 
 function App() {
@@ -265,6 +268,15 @@ function App() {
               }
             />
 
+            <Route
+  path="/dean/medical-consultations"
+  element={
+    <ProtectedRoute allowedRoles={['Dean']}>
+      <DeanMedicalConsultations />
+    </ProtectedRoute>
+  }
+/>
+
 
             {/* =====================================
                 MEDICAL OFFICER
@@ -278,6 +290,11 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
+            <Route
+    path="/medical-officer/medical-reviews"
+    element={<MoMedicalReviews />}
+/>
 
 
             {/* =====================================
