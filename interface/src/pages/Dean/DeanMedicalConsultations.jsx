@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from 'react';
 
 import {
@@ -20,6 +19,10 @@ import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
 import { useAuth } from '../../context/AuthContext';
 
+import '../../styles/theme.css';
+import '../../styles/components.css';
+import '../../styles/layout.css';
+
 const API_BASE = 'http://localhost:3000/api/dean';
 
 export default function DeanMedicalConsultations() {
@@ -34,12 +37,7 @@ export default function DeanMedicalConsultations() {
 
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState('all');
-
     const [notesDrafts, setNotesDrafts] = useState({});
-
-    // =========================================================
-    // FETCH MEDICAL CONSULTATIONS
-    // =========================================================
 
     const fetchConsultations = async (
         retry = true,
@@ -62,8 +60,6 @@ export default function DeanMedicalConsultations() {
                 }
             );
 
-            // TOKEN EXPIRED
-
             if (
                 response.status === 401 ||
                 response.status === 403
@@ -71,14 +67,10 @@ export default function DeanMedicalConsultations() {
 
                 if (retry) {
 
-                    const newToken =
-                        await refreshAccessToken();
+                    const newToken = await refreshAccessToken();
 
                     if (newToken) {
-                        return fetchConsultations(
-                            false,
-                            newToken
-                        );
+                        return fetchConsultations(false, newToken);
                     }
                 }
 
@@ -91,27 +83,21 @@ export default function DeanMedicalConsultations() {
 
             if (!response.ok) {
                 throw new Error(
-                    data.error ||
-                    'Failed to load medical consultations'
+                    data.error || 'Failed to load medical consultations'
                 );
             }
 
-            const records = Array.isArray(data)
-                ? data
-                : [];
+            const records = Array.isArray(data) ? data : [];
 
             setConsultations(records);
 
-            // Preserve previously entered notes when available.
             setNotesDrafts(previous => {
 
                 const updated = { ...previous };
 
                 records.forEach(item => {
 
-                    if (
-                        updated[item.submission_id] === undefined
-                    ) {
+                    if (updated[item.submission_id] === undefined) {
                         updated[item.submission_id] =
                             item.dean_consultation_notes || '';
                     }
@@ -123,24 +109,16 @@ export default function DeanMedicalConsultations() {
 
         } catch (err) {
 
-            console.error(
-                'Dean medical consultations error:',
-                err
-            );
+            console.error('Dean medical consultations error:', err);
 
             setError(
-                err.message ||
-                'Failed to load medical consultations'
+                err.message || 'Failed to load medical consultations'
             );
 
         } finally {
             setLoading(false);
         }
     };
-
-    // =========================================================
-    // LOAD DATA
-    // =========================================================
 
     useEffect(() => {
 
@@ -150,21 +128,12 @@ export default function DeanMedicalConsultations() {
 
     }, [accessToken]);
 
-    // =========================================================
-    // SUBMIT CONSULTATION NOTES
-    // =========================================================
-
     const submitConsultation = async (submissionId) => {
 
-        const notes =
-            notesDrafts[submissionId] || '';
+        const notes = notesDrafts[submissionId] || '';
 
         if (!notes.trim()) {
-
-            setError(
-                'Please enter consultation notes before submitting.'
-            );
-
+            setError('Please enter consultation notes before submitting.');
             setSuccess('');
             return;
         }
@@ -173,9 +142,7 @@ export default function DeanMedicalConsultations() {
             'Submit these medical consultation notes to the Medical Officer?'
         );
 
-        if (!confirmed) {
-            return;
-        }
+        if (!confirmed) return;
 
         setProcessingId(submissionId);
         setError('');
@@ -202,15 +169,12 @@ export default function DeanMedicalConsultations() {
 
             let response = await sendRequest(accessToken);
 
-            // TOKEN EXPIRED
-
             if (
                 response.status === 401 ||
                 response.status === 403
             ) {
 
-                const newToken =
-                    await refreshAccessToken();
+                const newToken = await refreshAccessToken();
 
                 if (!newToken) {
                     throw new Error(
@@ -225,8 +189,7 @@ export default function DeanMedicalConsultations() {
 
             if (!response.ok) {
                 throw new Error(
-                    data.error ||
-                    'Failed to submit consultation notes'
+                    data.error || 'Failed to submit consultation notes'
                 );
             }
 
@@ -238,25 +201,16 @@ export default function DeanMedicalConsultations() {
 
         } catch (err) {
 
-            console.error(
-                'Dean consultation submission error:',
-                err
-            );
+            console.error('Dean consultation submission error:', err);
 
             setError(
-                err.message ||
-                'Failed to submit consultation notes'
+                err.message || 'Failed to submit consultation notes'
             );
 
         } finally {
-
             setProcessingId(null);
         }
     };
-
-    // =========================================================
-    // SEARCH AND FILTER
-    // =========================================================
 
     const filteredConsultations = useMemo(() => {
 
@@ -265,17 +219,13 @@ export default function DeanMedicalConsultations() {
             const searchText = search.toLowerCase();
 
             const matchesSearch = [
-
                 item.student_name,
                 item.student_id,
                 item.student_email,
                 item.department,
                 item.dean_referral_reason
-
             ].some(value =>
-                String(value || '')
-                    .toLowerCase()
-                    .includes(searchText)
+                String(value || '').toLowerCase().includes(searchText)
             );
 
             const matchesFilter =
@@ -295,10 +245,6 @@ export default function DeanMedicalConsultations() {
 
     }, [consultations, search, filter]);
 
-    // =========================================================
-    // STATISTICS
-    // =========================================================
-
     const pendingCount = consultations.filter(
         item => !item.dean_consulted_at
     ).length;
@@ -307,74 +253,73 @@ export default function DeanMedicalConsultations() {
         item => Boolean(item.dean_consulted_at)
     ).length;
 
-    // =========================================================
-    // FORMAT DATE
-    // =========================================================
+    const STAT_CARDS = [
+        {
+            id: 'total',
+            label: 'Total Referrals',
+            value: loading ? '...' : consultations.length.toLocaleString(),
+            icon: ClipboardList,
+            description: 'Medical cases referred by the Medical Officer'
+        },
+        {
+            id: 'pending',
+            label: 'Awaiting Consultation',
+            value: loading ? '...' : pendingCount.toLocaleString(),
+            icon: Clock,
+            description: 'Cases awaiting Dean consultation',
+            highlight: pendingCount > 0
+        },
+        {
+            id: 'completed',
+            label: 'Consultation Recorded',
+            value: loading ? '...' : completedCount.toLocaleString(),
+            icon: CheckCircle2,
+            description: 'Consultation advice recorded'
+        }
+    ];
 
     const formatDate = (date) => {
 
-        if (!date) {
-            return '-';
-        }
+        if (!date) return '-';
 
         const parsed = new Date(date);
 
-        if (Number.isNaN(parsed.getTime())) {
-            return '-';
-        }
+        if (Number.isNaN(parsed.getTime())) return '-';
 
-        return parsed.toLocaleDateString(
-            'en-GB',
-            {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric'
-            }
-        );
+        return parsed.toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+        });
     };
-
-    // =========================================================
-    // FORMAT DATE AND TIME
-    // =========================================================
 
     const formatDateTime = (date) => {
 
-        if (!date) {
-            return '-';
-        }
+        if (!date) return '-';
 
         const parsed = new Date(date);
 
-        if (Number.isNaN(parsed.getTime())) {
-            return '-';
-        }
+        if (Number.isNaN(parsed.getTime())) return '-';
 
-        return parsed.toLocaleString(
-            'en-GB',
-            {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            }
-        );
+        return parsed.toLocaleString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
     };
-
-    // =========================================================
-    // PAGE
-    // =========================================================
 
     return (
 
-        <div className="flex min-h-screen">
+        <div className="app-layout">
 
             <Sidenavbar
                 activeItem="medical-consultations"
                 role="Dean"
             />
 
-            <div className="flex-1 flex flex-col">
+            <div className="app-main">
 
                 <Topnavbar
                     title="Dean Medical Consultations - AAGS"
@@ -383,77 +328,62 @@ export default function DeanMedicalConsultations() {
                     userRole="Dean, FOT"
                 />
 
-                <main className="flex-1 p-8">
+                <main className="page-container admin-page">
 
-                    {/* =========================================
-                        HEADER
-                    ========================================= */}
+                    <div className="page-header">
 
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+                        <div className="page-header-content">
 
-                        <div>
-
-                            <h1 className="text-2xl font-bold text-white">
+                            <h1 className="page-title">
                                 Medical Consultations
                             </h1>
 
-                            <p className="text-sm text-white/70 mt-1">
-                                Review medical submissions referred
-                                by the Medical Officer and provide
-                                consultation advice.
+                            <p className="page-description">
+                                Review medical submissions referred by the
+                                Medical Officer and provide consultation advice.
                             </p>
 
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={() => fetchConsultations()}
-                            disabled={loading}
-                            className="flex items-center justify-center gap-2 bg-[#071B38] hover:bg-[#0a2549] disabled:opacity-50 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
-                        >
+                        <div className="page-header-actions">
 
-                            <RefreshCw
-                                size={16}
-                                className={
-                                    loading
-                                        ? 'animate-spin'
-                                        : ''
-                                }
-                            />
+                            <button
+                                type="button"
+                                onClick={() => fetchConsultations()}
+                                disabled={loading}
+                                className="app-button app-button-secondary"
+                            >
+                                <RefreshCw
+                                    size={16}
+                                    className={loading ? 'animate-spin' : ''}
+                                />
+                                Refresh
+                            </button>
 
-                            Refresh
-
-                        </button>
+                        </div>
 
                     </div>
 
-                    <hr className="border-slate-200 mb-6" />
-
-                    {/* =========================================
-                        POLICY
-                    ========================================= */}
-
-                    <div className="mb-6 rounded-xl border border-blue-300/30 bg-blue-500/10 p-4">
+                    <div className="app-panel p-4 mb-6">
 
                         <div className="flex items-start gap-3">
 
                             <AlertCircle
                                 size={19}
-                                className="text-blue-300 mt-0.5 shrink-0"
+                                className="text-blue-500 mt-0.5 shrink-0"
                             />
 
                             <div>
 
-                                <p className="text-sm font-semibold text-white">
+                                <p className="text-sm font-semibold text-[var(--component-text)]">
                                     Medical Consultation Policy
                                 </p>
 
-                                <p className="text-xs text-white/70 mt-1 leading-relaxed">
-                                    The Dean provides consultation
-                                    advice on cases referred by the
-                                    Medical Officer. The Medical Officer
-                                    retains responsibility for the
-                                    final approval or rejection of
+                                <p className="text-xs text-[var(--component-text-secondary)] mt-1 leading-relaxed">
+                                    The Dean provides consultation advice on
+                                    cases referred by the Medical Officer.
+                                    The Medical Officer retains responsibility
+                                    for the final approval or rejection of
                                     every medical submission.
                                 </p>
 
@@ -463,152 +393,62 @@ export default function DeanMedicalConsultations() {
 
                     </div>
 
-                    {/* =========================================
-                        STATISTICS
-                    ========================================= */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-6">
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                        {STAT_CARDS.map(stat => {
 
-                        <div className="rounded-xl border border-white/20 bg-white/10 p-5">
+                            const Icon = stat.icon;
 
-                            <div className="flex items-center justify-between">
+                            return (
 
-                                <p className="text-sm text-white/70">
-                                    Total Referrals
-                                </p>
-
-                                <ClipboardList
-                                    size={19}
-                                    className="text-blue-300"
-                                />
-
-                            </div>
-
-                            <p className="text-3xl font-bold text-white mt-3">
-                                {loading ? '...' : consultations.length}
-                            </p>
-
-                        </div>
-
-                        <div className="rounded-xl border border-amber-300/20 bg-white/10 p-5">
-
-                            <div className="flex items-center justify-between">
-
-                                <p className="text-sm text-white/70">
-                                    Awaiting Consultation
-                                </p>
-
-                                <Clock
-                                    size={19}
-                                    className="text-amber-300"
-                                />
-
-                            </div>
-
-                            <p className="text-3xl font-bold text-white mt-3">
-                                {loading ? '...' : pendingCount}
-                            </p>
-
-                        </div>
-
-                        <div className="rounded-xl border border-emerald-300/20 bg-white/10 p-5">
-
-                            <div className="flex items-center justify-between">
-
-                                <p className="text-sm text-white/70">
-                                    Consultation Recorded
-                                </p>
-
-                                <CheckCircle2
-                                    size={19}
-                                    className="text-emerald-300"
-                                />
-
-                            </div>
-
-                            <p className="text-3xl font-bold text-white mt-3">
-                                {loading ? '...' : completedCount}
-                            </p>
-
-                        </div>
-
-                    </div>
-
-                    {/* =========================================
-                        SEARCH AND FILTER
-                    ========================================= */}
-
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
-
-                        <div className="flex flex-wrap items-center gap-2">
-
-                            {[
-                                {
-                                    value: 'all',
-                                    label: 'All Referrals'
-                                },
-                                {
-                                    value: 'pending',
-                                    label: 'Awaiting Consultation'
-                                },
-                                {
-                                    value: 'completed',
-                                    label: 'Consulted'
-                                }
-                            ].map(option => (
-
-                                <button
-                                    key={option.value}
-                                    type="button"
-                                    onClick={() => setFilter(option.value)}
-                                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                        filter === option.value
-                                            ? 'bg-white text-[#071B38]'
-                                            : 'bg-white/10 text-white hover:bg-white/20'
+                                <div
+                                    key={stat.id}
+                                    className={`stat-card ${
+                                        stat.highlight ? 'stat-card-highlight' : ''
                                     }`}
                                 >
-                                    {option.label}
-                                </button>
 
-                            ))}
+                                    <div className="flex items-center justify-between gap-3">
 
-                        </div>
+                                        <p className="text-sm font-medium text-[var(--component-text-secondary)]">
+                                            {stat.label}
+                                        </p>
 
-                        <div className="relative w-full lg:w-80">
+                                        <div className="panel-icon">
+                                            <Icon size={19} />
+                                        </div>
 
-                            <Search
-                                size={17}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50"
-                            />
+                                    </div>
 
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                placeholder="Search student or referral..."
-                                className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-white/40 text-sm outline-none focus:border-blue-300/60"
-                            />
+                                    <div className="mt-4">
 
-                        </div>
+                                        <h2 className="text-3xl font-bold text-[var(--component-text)]">
+                                            {stat.value}
+                                        </h2>
+
+                                    </div>
+
+                                    <p className="text-xs font-medium text-[var(--component-text-muted)] mt-3">
+                                        {stat.description}
+                                    </p>
+
+                                </div>
+
+                            );
+
+                        })}
 
                     </div>
-
-                    {/* =========================================
-                        ERROR
-                    ========================================= */}
 
                     {error && (
 
-                        <div className="mb-5 rounded-xl border border-red-300/30 bg-red-500/10 p-4">
+                        <div className="feedback-error mb-5">
 
                             <div className="flex items-center gap-3">
 
-                                <AlertCircle
-                                    size={18}
-                                    className="text-red-300 shrink-0"
-                                />
+                                <AlertCircle size={18} className="shrink-0" />
 
-                                <p className="text-sm text-red-200">
+                                <p className="text-sm">
                                     {error}
                                 </p>
 
@@ -618,22 +458,15 @@ export default function DeanMedicalConsultations() {
 
                     )}
 
-                    {/* =========================================
-                        SUCCESS
-                    ========================================= */}
-
                     {success && (
 
-                        <div className="mb-5 rounded-xl border border-emerald-300/30 bg-emerald-500/10 p-4">
+                        <div className="feedback-success mb-5">
 
                             <div className="flex items-center gap-3">
 
-                                <CheckCircle2
-                                    size={18}
-                                    className="text-emerald-300 shrink-0"
-                                />
+                                <CheckCircle2 size={18} className="shrink-0" />
 
-                                <p className="text-sm text-emerald-200">
+                                <p className="text-sm">
                                     {success}
                                 </p>
 
@@ -643,46 +476,84 @@ export default function DeanMedicalConsultations() {
 
                     )}
 
-                    {/* =========================================
-                        LOADING
-                    ========================================= */}
+                    <div className="stat-card">
 
-                    {loading && (
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[var(--component-border)]">
 
-                        <div className="rounded-2xl bg-white/10 border border-white/20 p-12 text-center">
+                            <div className="flex flex-wrap items-center gap-2">
 
-                            <RefreshCw
-                                size={30}
-                                className="animate-spin text-white mx-auto mb-3"
-                            />
+                                {[
+                                    { value: 'all', label: 'All Referrals' },
+                                    { value: 'pending', label: 'Awaiting Consultation' },
+                                    { value: 'completed', label: 'Consulted' }
+                                ].map(option => (
 
-                            <p className="text-sm text-white/70">
-                                Loading medical consultations...
-                            </p>
+                                    <button
+                                        key={option.value}
+                                        type="button"
+                                        onClick={() => setFilter(option.value)}
+                                        className={`app-button ${
+                                            filter === option.value
+                                                ? 'app-button-primary'
+                                                : 'app-button-secondary'
+                                        }`}
+                                    >
+                                        {option.label}
+                                    </button>
+
+                                ))}
+
+                            </div>
+
+                            <div className="relative w-full lg:w-80">
+
+                                <Search
+                                    size={17}
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--component-text-muted)]"
+                                />
+
+                                <input
+                                    type="text"
+                                    value={search}
+                                    onChange={e => setSearch(e.target.value)}
+                                    placeholder="Search student or referral..."
+                                    className="app-input w-full pl-10"
+                                />
+
+                            </div>
 
                         </div>
 
-                    )}
+                        {loading && (
 
-                    {/* =========================================
-                        EMPTY
-                    ========================================= */}
+                            <div className="p-12 text-center">
 
-                    {!loading &&
-                        filteredConsultations.length === 0 && (
-
-                            <div className="rounded-2xl bg-white/10 border border-white/20 p-12 text-center">
-
-                                <Stethoscope
-                                    size={42}
-                                    className="text-white/50 mx-auto mb-4"
+                                <RefreshCw
+                                    size={30}
+                                    className="animate-spin text-[var(--component-text-secondary)] mx-auto mb-3"
                                 />
 
-                                <h2 className="text-lg font-semibold text-white">
+                                <p className="text-sm text-[var(--component-text-secondary)]">
+                                    Loading medical consultations...
+                                </p>
+
+                            </div>
+
+                        )}
+
+                        {!loading && filteredConsultations.length === 0 && (
+
+                            <div className="p-10 text-center">
+
+                                <div className="panel-icon mx-auto mb-4">
+                                    <Stethoscope size={32} />
+                                </div>
+
+                                <h2 className="text-lg font-semibold text-[var(--component-text)]">
                                     No medical referrals found
                                 </h2>
 
-                                <p className="text-sm text-white/60 mt-2">
+                                <p className="text-sm text-[var(--component-text-muted)] mt-2">
                                     {search
                                         ? 'Try another search term.'
                                         : 'There are currently no referrals matching this filter.'
@@ -693,14 +564,9 @@ export default function DeanMedicalConsultations() {
 
                         )}
 
-                    {/* =========================================
-                        CONSULTATION LIST
-                    ========================================= */}
+                        {!loading && filteredConsultations.length > 0 && (
 
-                    {!loading &&
-                        filteredConsultations.length > 0 && (
-
-                            <div className="space-y-5">
+                            <div className="space-y-5 mt-5">
 
                                 {filteredConsultations.map(item => {
 
@@ -714,40 +580,33 @@ export default function DeanMedicalConsultations() {
 
                                         <div
                                             key={item.submission_id}
-                                            className="rounded-2xl p-5 shadow-xl backdrop-blur-2xl border border-white/20 bg-white/10"
+                                            className="app-panel p-5"
                                         >
-
-                                            {/* STUDENT INFORMATION */}
 
                                             <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
 
                                                 <div className="flex items-start gap-4">
 
-                                                    <div className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-
-                                                        <User
-                                                            size={20}
-                                                            className="text-white"
-                                                        />
-
+                                                    <div className="panel-icon w-11 h-11 flex items-center justify-center shrink-0">
+                                                        <User size={20} />
                                                     </div>
 
                                                     <div>
 
                                                         <div className="flex flex-wrap items-center gap-2">
 
-                                                            <h2 className="text-base font-semibold text-white">
+                                                            <h2 className="text-base font-semibold text-[var(--component-text)]">
                                                                 {item.student_name || 'Unknown Student'}
                                                             </h2>
 
-                                                            <span className="px-2 py-0.5 rounded-full bg-blue-400/15 text-blue-200 text-xs font-medium">
+                                                            <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-medium">
                                                                 Student
                                                             </span>
 
                                                             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                                                                 isConsulted
-                                                                    ? 'bg-emerald-100 text-emerald-700'
-                                                                    : 'bg-amber-100 text-amber-700'
+                                                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                                                    : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
                                                             }`}>
                                                                 {isConsulted
                                                                     ? 'Consultation Recorded'
@@ -757,11 +616,11 @@ export default function DeanMedicalConsultations() {
 
                                                         </div>
 
-                                                        <p className="text-xs text-white/60 mt-1">
+                                                        <p className="text-xs text-[var(--component-text-muted)] mt-1">
                                                             {item.student_email || 'No email available'}
                                                         </p>
 
-                                                        <p className="text-xs text-white/50 mt-1">
+                                                        <p className="text-xs text-[var(--component-text-muted)] mt-1">
                                                             Submission ID: #{item.submission_id}
                                                         </p>
 
@@ -771,165 +630,133 @@ export default function DeanMedicalConsultations() {
 
                                             </div>
 
-                                            {/* STUDENT DETAILS */}
-
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5 pt-5 border-t border-white/15">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5 pt-5 border-t border-[var(--component-border)]">
 
                                                 <div>
-
-                                                    <p className="text-xs text-white/50">
+                                                    <p className="text-xs text-[var(--component-text-muted)]">
                                                         Department
                                                     </p>
 
-                                                    <p className="text-sm text-white font-medium mt-1">
+                                                    <p className="text-sm text-[var(--component-text)] font-medium mt-1">
                                                         {item.department || '-'}
                                                     </p>
-
                                                 </div>
 
                                                 <div>
-
-                                                    <p className="text-xs text-white/50">
+                                                    <p className="text-xs text-[var(--component-text-muted)]">
                                                         Academic Level
                                                     </p>
 
-                                                    <p className="text-sm text-white font-medium mt-1">
+                                                    <p className="text-sm text-[var(--component-text)] font-medium mt-1">
                                                         {item.academic_level || '-'}
                                                     </p>
-
                                                 </div>
 
                                                 <div>
-
-                                                    <p className="text-xs text-white/50">
+                                                    <p className="text-xs text-[var(--component-text-muted)]">
                                                         Semester
                                                     </p>
 
-                                                    <p className="text-sm text-white font-medium mt-1">
+                                                    <p className="text-sm text-[var(--component-text)] font-medium mt-1">
                                                         {item.semester || '-'}
                                                     </p>
-
                                                 </div>
 
                                                 <div>
-
-                                                    <p className="text-xs text-white/50">
+                                                    <p className="text-xs text-[var(--component-text-muted)]">
                                                         Submitted On
                                                     </p>
 
-                                                    <p className="text-sm text-white font-medium mt-1">
+                                                    <p className="text-sm text-[var(--component-text)] font-medium mt-1">
                                                         {formatDate(item.submitted_at)}
                                                     </p>
-
                                                 </div>
 
                                             </div>
-
-                                            {/* MEDICAL PERIOD */}
 
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
 
                                                 <div className="flex items-center gap-3">
 
-                                                    <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center">
-
-                                                        <CalendarDays
-                                                            size={17}
-                                                            className="text-white/80"
-                                                        />
-
+                                                    <div className="panel-icon">
+                                                        <CalendarDays size={17} />
                                                     </div>
 
                                                     <div>
-
-                                                        <p className="text-xs text-white/50">
+                                                        <p className="text-xs text-[var(--component-text-muted)]">
                                                             Medical Period
                                                         </p>
 
-                                                        <p className="text-sm text-white font-medium mt-0.5">
+                                                        <p className="text-sm text-[var(--component-text)] font-medium mt-0.5">
                                                             {formatDate(item.date_from)}
                                                             {' – '}
                                                             {formatDate(item.date_to)}
                                                         </p>
-
                                                     </div>
 
                                                 </div>
 
                                                 <div className="flex items-center gap-3">
 
-                                                    <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center">
-
-                                                        <Clock
-                                                            size={17}
-                                                            className="text-white/80"
-                                                        />
-
+                                                    <div className="panel-icon">
+                                                        <Clock size={17} />
                                                     </div>
 
                                                     <div>
-
-                                                        <p className="text-xs text-white/50">
+                                                        <p className="text-xs text-[var(--component-text-muted)]">
                                                             Referral Status
                                                         </p>
 
-                                                        <p className="text-sm text-white font-medium mt-0.5">
+                                                        <p className="text-sm text-[var(--component-text)] font-medium mt-0.5">
                                                             Forwarded by Medical Officer
                                                         </p>
-
                                                     </div>
 
                                                 </div>
 
                                             </div>
 
-                                            {/* MEDICAL DESCRIPTION */}
-
                                             <div className="mt-5">
 
-                                                <p className="text-xs text-white/50 mb-1">
+                                                <p className="text-xs font-medium text-[var(--component-text-muted)] mb-1">
                                                     Medical Submission Description
                                                 </p>
 
-                                                <p className="text-sm text-white/90 leading-relaxed whitespace-pre-wrap">
+                                                <p className="text-sm text-[var(--component-text)] leading-relaxed whitespace-pre-wrap">
                                                     {item.description || 'No description provided.'}
                                                 </p>
 
                                             </div>
 
-                                            {/* REFERRAL REASON */}
-
-                                            <div className="mt-5 p-4 rounded-xl bg-blue-400/10 border border-blue-300/20">
+                                            <div className="mt-5 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
 
                                                 <div className="flex items-center gap-2 mb-2">
 
                                                     <MessageSquare
                                                         size={16}
-                                                        className="text-blue-300"
+                                                        className="text-blue-500"
                                                     />
 
-                                                    <p className="text-sm font-semibold text-white">
+                                                    <p className="text-sm font-semibold text-[var(--component-text)]">
                                                         Medical Officer's Referral Reason
                                                     </p>
 
                                                 </div>
 
-                                                <p className="text-sm text-white/80 leading-relaxed whitespace-pre-wrap">
+                                                <p className="text-sm text-[var(--component-text-secondary)] leading-relaxed whitespace-pre-wrap">
                                                     {item.dean_referral_reason || 'No referral reason provided.'}
                                                 </p>
 
                                             </div>
 
-                                            {/* CERTIFICATE */}
-
                                             <div className="mt-5 flex flex-wrap items-center gap-3">
 
                                                 <FileText
                                                     size={18}
-                                                    className="text-white/70"
+                                                    className="text-[var(--component-text-muted)]"
                                                 />
 
-                                                <span className="text-sm text-white/70">
+                                                <span className="text-sm text-[var(--component-text-secondary)]">
                                                     Medical Certificate:
                                                 </span>
 
@@ -939,14 +766,14 @@ export default function DeanMedicalConsultations() {
                                                         href={`http://localhost:3000${item.file_path}`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="text-sm text-blue-300 hover:text-blue-200 underline underline-offset-4"
+                                                        className="text-sm text-blue-500 hover:text-blue-600 underline underline-offset-4"
                                                     >
                                                         View Certificate
                                                     </a>
 
                                                 ) : (
 
-                                                    <span className="text-sm text-white/40">
+                                                    <span className="text-sm text-[var(--component-text-muted)]">
                                                         No certificate attached
                                                     </span>
 
@@ -954,30 +781,28 @@ export default function DeanMedicalConsultations() {
 
                                             </div>
 
-                                            {/* EXISTING CONSULTATION */}
-
                                             {isConsulted && (
 
-                                                <div className="mt-5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-300/20">
+                                                <div className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
 
                                                     <div className="flex items-center gap-2 mb-2">
 
                                                         <CheckCircle2
                                                             size={17}
-                                                            className="text-emerald-300"
+                                                            className="text-emerald-500"
                                                         />
 
-                                                        <p className="text-sm font-semibold text-white">
+                                                        <p className="text-sm font-semibold text-[var(--component-text)]">
                                                             Recorded Consultation
                                                         </p>
 
                                                     </div>
 
-                                                    <p className="text-sm text-white/80 leading-relaxed whitespace-pre-wrap">
+                                                    <p className="text-sm text-[var(--component-text-secondary)] leading-relaxed whitespace-pre-wrap">
                                                         {item.dean_consultation_notes}
                                                     </p>
 
-                                                    <p className="text-xs text-white/50 mt-3">
+                                                    <p className="text-xs text-[var(--component-text-muted)] mt-3">
                                                         Recorded on: {formatDateTime(item.dean_consulted_at)}
                                                     </p>
 
@@ -985,13 +810,11 @@ export default function DeanMedicalConsultations() {
 
                                             )}
 
-                                            {/* CONSULTATION NOTES EDITOR */}
-
-                                            <div className="mt-5 pt-5 border-t border-white/15">
+                                            <div className="mt-5 pt-5 border-t border-[var(--component-border)]">
 
                                                 <label
                                                     htmlFor={`consultation-${item.submission_id}`}
-                                                    className="block text-sm font-semibold text-white mb-2"
+                                                    className="block text-sm font-semibold text-[var(--component-text)] mb-2"
                                                 >
                                                     {isConsulted
                                                         ? 'Update Consultation Notes'
@@ -1002,9 +825,7 @@ export default function DeanMedicalConsultations() {
                                                 <textarea
                                                     id={`consultation-${item.submission_id}`}
                                                     rows={4}
-                                                    value={
-                                                        notesDrafts[item.submission_id] ?? ''
-                                                    }
+                                                    value={notesDrafts[item.submission_id] ?? ''}
                                                     onChange={e =>
                                                         setNotesDrafts(previous => ({
                                                             ...previous,
@@ -1013,12 +834,12 @@ export default function DeanMedicalConsultations() {
                                                     }
                                                     placeholder="Enter your consultation advice for the Medical Officer..."
                                                     disabled={isProcessing}
-                                                    className="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none focus:border-blue-300/60 resize-y disabled:opacity-50"
+                                                    className="app-input w-full resize-y"
                                                 />
 
                                                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-3">
 
-                                                    <p className="text-xs text-white/50">
+                                                    <p className="text-xs text-[var(--component-text-muted)]">
                                                         Your notes will be sent to the Medical Officer.
                                                     </p>
 
@@ -1026,29 +847,21 @@ export default function DeanMedicalConsultations() {
                                                         type="button"
                                                         disabled={
                                                             isProcessing ||
-                                                            !(
-                                                                notesDrafts[item.submission_id] || ''
-                                                            ).trim()
+                                                            !(notesDrafts[item.submission_id] || '').trim()
                                                         }
                                                         onClick={() =>
-                                                            submitConsultation(
-                                                                item.submission_id
-                                                            )
+                                                            submitConsultation(item.submission_id)
                                                         }
-                                                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors"
+                                                        className="app-button app-button-primary"
                                                     >
 
                                                         {isProcessing ? (
-
                                                             <RefreshCw
                                                                 size={16}
                                                                 className="animate-spin"
                                                             />
-
                                                         ) : (
-
                                                             <Send size={16} />
-
                                                         )}
 
                                                         {isProcessing
@@ -1073,6 +886,8 @@ export default function DeanMedicalConsultations() {
                             </div>
 
                         )}
+
+                    </div>
 
                 </main>
 

@@ -93,10 +93,12 @@ export const getDeanDashboardStats = async (req, res) => {
         // ======================================================
 
         const meetingQuery = `
-            SELECT COUNT(*) AS total
-            FROM dean_meeting_requests
-            WHERE LOWER(status::text) = 'pending'
-        `;
+    SELECT
+        COUNT(*) FILTER (
+            WHERE status::text = 'pending'
+        ) AS total
+    FROM meeting_requests
+`;
 
         // ======================================================
         // 3. MEDICAL CONSULTATIONS AWAITING DEAN
@@ -115,103 +117,143 @@ export const getDeanDashboardStats = async (req, res) => {
         // ======================================================
 
         const departmentDistributionQuery = `
-            SELECT
-                d.department_id,
-                d.dep_name AS department,
-
-                COUNT(s.student_id) AS total_students,
-
-                COUNT(s.student_id) FILTER (
-                    WHERE s.is_active = TRUE
-                ) AS active_students
-
-            FROM departments d
-
-            LEFT JOIN students s
-                ON s.department_id = d.department_id
-
-            GROUP BY
-                d.department_id,
-                d.dep_name
-
-            UNION ALL
-
-            SELECT
-                NULL::integer AS department_id,
-                'Unassigned Department' AS department,
-
-                COUNT(*) AS total_students,
-
-                COUNT(*) FILTER (
-                    WHERE is_active = TRUE
-                ) AS active_students
-
-            FROM students
-            WHERE department_id IS NULL
-
-            HAVING COUNT(*) > 0
-
-            ORDER BY active_students DESC
-        `;
-
+    SELECT
+        d.department_id,
+        d.dep_name AS department,
+        COUNT(s.student_id)::int AS total_students,
+        COUNT(s.student_id) FILTER (
+            WHERE s.is_active = true
+        )::int AS active_students
+    FROM departments d
+    LEFT JOIN students s
+        ON s.department_id = d.department_id
+    GROUP BY d.department_id, d.dep_name
+    ORDER BY d.dep_name ASC
+`;
         // ======================================================
         // 5. DEPARTMENT-WISE ATTENDANCE
         // ======================================================
 
         const departmentAttendanceQuery = `
-            SELECT
-                d.department_id,
-                d.dep_name AS department,
+    SELECT
+        d.department_id,
+        d.dep_name AS department,
 
-                COUNT(ar.attendance_id) AS total_records,
+        COUNT(DISTINCT s.student_id) AS total_students,
 
+        COUNT(DISTINCT s.student_id) FILTER (
+            WHERE ar.attendance_id IS NOT NULL
+        ) AS students_with_attendance,
+
+        COUNT(DISTINCT s.student_id) FILTER (
+            WHERE ar.attendance_id IS NULL
+        ) AS students_without_attendance,
+
+        COUNT(ar.attendance_id) AS total_records,
+
+        COUNT(ar.attendance_id) FILTER (
+            WHERE ar.status::text = 'present'
+        ) AS present_count,
+
+        COUNT(ar.attendance_id) FILTER (
+            WHERE ar.status::text = 'absent'
+        ) AS absent_count,
+
+        COUNT(ar.attendance_id) FILTER (
+            WHERE ar.status::text = 'late'
+        ) AS late_count,
+
+        COUNT(ar.attendance_id) FILTER (
+            WHERE ar.status::text = 'excused'
+        ) AS excused_count,
+
+        ROUND(
+            100.0 * COUNT(ar.attendance_id) FILTER (
+                WHERE ar.status::text IN ('present', 'late')
+            ) /
+            NULLIF(
                 COUNT(ar.attendance_id) FILTER (
-                    WHERE ar.status::text = 'present'
-                ) AS present_count,
+                    WHERE ar.status::text IN (
+                        'present', 'absent', 'late'
+                    )
+                ),
+                0
+            ),
+            2
+        ) AS attendance_percentage
 
+    FROM departments d
+
+    LEFT JOIN students s
+        ON s.department_id = d.department_id
+
+    LEFT JOIN attendance_records ar
+        ON ar.student_id = s.student_id
+
+    GROUP BY
+        d.department_id,
+        d.dep_name
+
+    UNION ALL
+
+    SELECT
+        NULL::integer AS department_id,
+        'Unassigned Department' AS department,
+
+        COUNT(DISTINCT s.student_id) AS total_students,
+
+        COUNT(DISTINCT s.student_id) FILTER (
+            WHERE ar.attendance_id IS NOT NULL
+        ) AS students_with_attendance,
+
+        COUNT(DISTINCT s.student_id) FILTER (
+            WHERE ar.attendance_id IS NULL
+        ) AS students_without_attendance,
+
+        COUNT(ar.attendance_id) AS total_records,
+
+        COUNT(ar.attendance_id) FILTER (
+            WHERE ar.status::text = 'present'
+        ) AS present_count,
+
+        COUNT(ar.attendance_id) FILTER (
+            WHERE ar.status::text = 'absent'
+        ) AS absent_count,
+
+        COUNT(ar.attendance_id) FILTER (
+            WHERE ar.status::text = 'late'
+        ) AS late_count,
+
+        COUNT(ar.attendance_id) FILTER (
+            WHERE ar.status::text = 'excused'
+        ) AS excused_count,
+
+        ROUND(
+            100.0 * COUNT(ar.attendance_id) FILTER (
+                WHERE ar.status::text IN ('present', 'late')
+            ) /
+            NULLIF(
                 COUNT(ar.attendance_id) FILTER (
-                    WHERE ar.status::text = 'absent'
-                ) AS absent_count,
+                    WHERE ar.status::text IN (
+                        'present', 'absent', 'late'
+                    )
+                ),
+                0
+            ),
+            2
+        ) AS attendance_percentage
 
-                COUNT(ar.attendance_id) FILTER (
-                    WHERE ar.status::text = 'late'
-                ) AS late_count,
+    FROM students s
 
-                COUNT(ar.attendance_id) FILTER (
-                    WHERE ar.status::text = 'excused'
-                ) AS excused_count,
+    LEFT JOIN attendance_records ar
+        ON ar.student_id = s.student_id
 
-                ROUND(
-                    100.0 * COUNT(ar.attendance_id) FILTER (
-                        WHERE ar.status::text IN ('present', 'late')
-                    ) /
-                    NULLIF(
-                        COUNT(ar.attendance_id) FILTER (
-                            WHERE ar.status::text IN (
-                                'present',
-                                'absent',
-                                'late'
-                            )
-                        ),
-                        0
-                    ),
-                    2
-                ) AS attendance_percentage
+    WHERE s.department_id IS NULL
 
-            FROM departments d
+    HAVING COUNT(DISTINCT s.student_id) > 0
 
-            LEFT JOIN students s
-                ON s.department_id = d.department_id
-
-            LEFT JOIN attendance_records ar
-                ON ar.student_id = s.student_id
-
-            GROUP BY
-                d.department_id,
-                d.dep_name
-
-            ORDER BY d.dep_name
-        `;
+    ORDER BY department
+`;
 
         // ======================================================
         // 6. MONTHLY ATTENDANCE TREND
@@ -368,18 +410,21 @@ export const getDeanDashboardStats = async (req, res) => {
                 })),
 
             departmentAttendance:
-                departmentAttendanceResult.rows.map(row => ({
-                    ...row,
-                    total_records: Number(row.total_records),
-                    present_count: Number(row.present_count),
-                    absent_count: Number(row.absent_count),
-                    late_count: Number(row.late_count),
-                    excused_count: Number(row.excused_count),
-                    attendance_percentage:
-                        row.attendance_percentage === null
-                            ? null
-                            : Number(row.attendance_percentage)
-                })),
+    departmentAttendanceResult.rows.map(row => ({
+        ...row,
+        total_students: Number(row.total_students),
+        students_with_attendance: Number(row.students_with_attendance),
+        students_without_attendance: Number(row.students_without_attendance),
+        total_records: Number(row.total_records),
+        present_count: Number(row.present_count),
+        absent_count: Number(row.absent_count),
+        late_count: Number(row.late_count),
+        excused_count: Number(row.excused_count),
+        attendance_percentage:
+            row.attendance_percentage === null
+                ? null
+                : Number(row.attendance_percentage)
+    })),
 
             monthlyAttendance:
                 monthlyAttendanceResult.rows.map(row => ({
@@ -420,203 +465,68 @@ export const getDeanDashboardStats = async (req, res) => {
 // GET DEAN MEETING REQUESTS
 // ============================================================
 
-export const getDeanMeetingRequests = async (
-    req,
-    res
-) => {
-
+export const getDeanMeetingRequests = async (req, res) => {
     try {
-
-        const {
-            status = 'pending'
-        } = req.query;
-
-        // ------------------------------------------------------
-        // BASE QUERY
-        //
-        // Only Lecturer and HOD requests are shown.
-        // Student requests are NOT included.
-        // ------------------------------------------------------
-
-        let query = `
-            SELECT
-
-                dmr.request_id,
-
-                dmr.dean_id,
-
-                dmr.requester_type,
-
-                dmr.preferred_date,
-
-                dmr.preferred_time,
-
-                dmr.purpose,
-
-                dmr.response,
-
-                dmr.confirmed_date,
-
-                dmr.confirmed_time,
-
-                dmr.location,
-
-                dmr.status,
-
-                dmr.created_at,
-
-                dmr.updated_at,
-
-                -- Requester name
-                CASE
-
-                    WHEN dmr.requester_type = 'Lecturer'
-                    THEN l.name
-
-                    WHEN dmr.requester_type = 'HOD'
-                    THEN h.name
-
-                    ELSE NULL
-
-                END AS requester_name,
-
-                -- Requester email
-                CASE
-
-                    WHEN dmr.requester_type = 'Lecturer'
-                    THEN l.email
-
-                    WHEN dmr.requester_type = 'HOD'
-                    THEN h.email
-
-                    ELSE NULL
-
-                END AS requester_email,
-
-                -- Requester role
-                CASE
-
-                    WHEN dmr.requester_type = 'Lecturer'
-                    THEN 'Lecturer'
-
-                    WHEN dmr.requester_type = 'HOD'
-                    THEN 'HOD'
-
-                    ELSE dmr.requester_type
-
-                END AS requester_role,
-
-                -- Lecturer information
-                l.email AS lecturer_email,
-
-                l.name AS lecturer_name,
-
-                -- HOD information
-                h.email AS hod_email,
-
-                h.name AS hod_name
-
-            FROM dean_meeting_requests dmr
-
-            LEFT JOIN lecturers l
-                ON dmr.lecturer_id = l.lecturer_id
-
-            LEFT JOIN hods h
-                ON dmr.hod_id = h.hod_id
-
-            WHERE dmr.requester_type
-                IN ('Lecturer', 'HOD')
-        `;
+        const { status = 'pending' } = req.query;
 
         const values = [];
 
-        // ------------------------------------------------------
-        // FILTER BY STATUS
-        //
-        // /meeting-requests?status=pending
-        // /meeting-requests?status=accepted
-        // /meeting-requests?status=rejected
-        // /meeting-requests?status=all
-        // ------------------------------------------------------
+        let query = `
+            SELECT
+                mr.request_id,
+                mr.student_id,
+                mr.lecturer_id,
+                mr.preferred_date,
+                mr.preferred_time,
+                mr.purpose,
+                mr.response,
+                mr.confirmed_date,
+                mr.confirmed_time,
+                mr.location,
+                mr.status,
 
-        if (
-            status &&
-            status.toLowerCase() !== 'all'
-        ) {
+                l.name AS requester_name,
+                l.email AS requester_email,
+                'Lecturer' AS requester_role,
 
+                l.name AS lecturer_name,
+                l.email AS lecturer_email,
+                NULL::varchar AS hod_name,
+                NULL::varchar AS hod_email
+
+            FROM meeting_requests mr
+
+            LEFT JOIN lecturers l
+                ON mr.lecturer_id = l.lecturer_id
+
+            WHERE mr.lecturer_id IS NOT NULL
+        `;
+
+        if (status && status.toLowerCase() !== 'all') {
             query += `
-                AND LOWER(dmr.status::text)
-                    = LOWER($1)
+                AND LOWER(mr.status::text) = LOWER($1)
             `;
 
             values.push(status);
         }
 
-        // ------------------------------------------------------
-        // ORDER
-        // ------------------------------------------------------
-
         query += `
             ORDER BY
-
-                dmr.preferred_date ASC,
-
-                dmr.preferred_time ASC,
-
-                dmr.created_at ASC
+                mr.preferred_date ASC,
+                mr.preferred_time ASC,
+                mr.request_id ASC
         `;
 
-        // ------------------------------------------------------
-        // DEBUG
-        // ------------------------------------------------------
+        const result = await pool.query(query, values);
 
-        console.log(
-            'Dean meeting request query:',
-            query
-        );
-
-        console.log(
-            'Dean meeting request values:',
-            values
-        );
-
-        // ------------------------------------------------------
-        // EXECUTE
-        // ------------------------------------------------------
-
-        const result =
-            await pool.query(
-                query,
-                values
-            );
-
-        console.log(
-            'Dean meeting requests found:',
-            result.rows.length
-        );
-
-        // ------------------------------------------------------
-        // RESPONSE
-        // ------------------------------------------------------
-
-        res.json(
-            result.rows
-        );
+        res.json(result.rows);
 
     } catch (error) {
-
-        console.error(
-            'Dean meeting requests error:',
-            error
-        );
+        console.error('Dean meeting requests error:', error);
 
         res.status(500).json({
-
-            error:
-                'Failed to load meeting requests',
-
-            details:
-                error.message
+            error: 'Failed to load meeting requests',
+            details: error.message
         });
     }
 };
@@ -639,145 +549,57 @@ export const getDeanMeetingRequests = async (
 // Reject button  -> rejected
 // ============================================================
 
-export const updateDeanMeetingRequest = async (
-    req,
-    res
-) => {
-
+export const updateDeanMeetingRequest = async (req, res) => {
     try {
+        const { requestId, status } = req.params;
 
-        const {
-            requestId,
-            status
-        } = req.params;
+        const newStatus = String(status).toLowerCase();
 
-        // ------------------------------------------------------
-        // NORMALIZE STATUS
-        // ------------------------------------------------------
-
-        const newStatus =
-            String(status).toLowerCase();
-
-        // ------------------------------------------------------
-        // ALLOWED STATUS VALUES FOR DEAN ACTION
-        // ------------------------------------------------------
-
-        const allowedStatuses = [
-            'accepted',
-            'rejected'
-        ];
-
-        // ------------------------------------------------------
-        // VALIDATE STATUS
-        // ------------------------------------------------------
-
-        if (
-            !allowedStatuses.includes(
-                newStatus
-            )
-        ) {
-
+        if (!['accepted', 'rejected'].includes(newStatus)) {
             return res.status(400).json({
-
-                error:
-                    'Invalid status. Use accepted or rejected.'
+                error: 'Invalid status. Use accepted or rejected.'
             });
         }
 
-        // ------------------------------------------------------
-        // UPDATE DATABASE
-        // ------------------------------------------------------
-
-        const result =
-            await pool.query(
-                `
-                UPDATE dean_meeting_requests
-
-                SET
-
-                    status = $1,
-
-                    updated_at =
-                        CURRENT_TIMESTAMP
-
+        const result = await pool.query(
+            `
+                UPDATE meeting_requests
+                SET status = $1
                 WHERE request_id = $2
-
+                  AND status::text = 'pending'
                 RETURNING
-
                     request_id,
-
-                    dean_id,
-
-                    requester_type,
-
+                    student_id,
+                    lecturer_id,
                     preferred_date,
-
                     preferred_time,
-
                     purpose,
-
                     response,
-
                     confirmed_date,
-
                     confirmed_time,
-
                     location,
+                    status
+            `,
+            [newStatus, requestId]
+        );
 
-                    status,
-
-                    created_at,
-
-                    updated_at
-                `,
-                [
-                    newStatus,
-                    requestId
-                ]
-            );
-
-        // ------------------------------------------------------
-        // REQUEST NOT FOUND
-        // ------------------------------------------------------
-
-        if (
-            result.rows.length === 0
-        ) {
-
+        if (result.rows.length === 0) {
             return res.status(404).json({
-
-                error:
-                    'Meeting request not found'
+                error: 'Meeting request not found or no longer pending.'
             });
         }
-
-        // ------------------------------------------------------
-        // SUCCESS
-        // ------------------------------------------------------
 
         res.json({
-
-            message:
-                `Meeting request ${newStatus} successfully`,
-
-            request:
-                result.rows[0]
+            message: `Meeting request ${newStatus} successfully`,
+            request: result.rows[0]
         });
 
     } catch (error) {
-
-        console.error(
-            'Update Dean meeting request error:',
-            error
-        );
+        console.error('Update Dean meeting request error:', error);
 
         res.status(500).json({
-
-            error:
-                'Failed to update meeting request',
-
-            details:
-                error.message
+            error: 'Failed to update meeting request',
+            details: error.message
         });
     }
 };
