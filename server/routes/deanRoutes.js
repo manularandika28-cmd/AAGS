@@ -8,7 +8,9 @@ import {
 import {
     getDeanDashboardStats,
     getDeanMeetingRequests,
-    updateDeanMeetingRequest
+    updateDeanMeetingRequest,
+    getDeanMedicalConsultations,
+    updateDeanMedicalConsultation
 } from '../controllers/deanController.js';
 
 const router = express.Router();
@@ -44,6 +46,24 @@ router.patch(
     verifyToken,
     authorize('Dean'),
     updateDeanMeetingRequest
+);
+
+// ============================================================
+// DEAN MEDICAL CONSULTATIONS
+// ============================================================
+
+router.get(
+    '/medical-consultations',
+    verifyToken,
+    authorize('Dean'),
+    getDeanMedicalConsultations
+);
+
+router.patch(
+    '/medical-consultations/:submissionId',
+    verifyToken,
+    authorize('Dean'),
+    updateDeanMedicalConsultation
 );
 
 

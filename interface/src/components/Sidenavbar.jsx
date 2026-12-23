@@ -130,6 +130,12 @@ const Sidenavbar = () => {
       roles: ['Dean'],
     },
     {
+      name: 'MEDICAL CONSULTATIONS',
+      icon: Stethoscope,
+      path: '/dean/medical-consultations',
+      roles: ['Dean'],
+    },
+    {
       name: 'ATTENDANCE MANAGEMENT',
       icon: Users,
       path: '/lecturer/attendance',
