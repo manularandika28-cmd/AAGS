@@ -220,3 +220,91 @@
 :root[data-theme="light"] .app-topbar button {
   color: #667085;
 }
+
+:root[data-theme="light"] .app-topbar-dropdown {
+  background-color: rgba(255, 255, 255, 0.98) !important;
+  border-color: #d0d5dd !important;
+  color: #344054;
+  box-shadow: 0 12px 32px rgba(23, 41, 53, 0.16);
+  backdrop-filter: blur(20px);
+}
+
+:root[data-theme="light"] .app-topbar-dropdown [class*="border-white/"] {
+  border-color: #e2e8f0 !important;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown [class~="bg-white/10"] {
+  background-color: #f2f4f7 !important;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown [class~="text-white"] {
+  color: #344054 !important;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown [class*="text-white/"] {
+  color: #667085 !important;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown button:hover {
+  background-color: #f2f4f7;
+  color: #1d2939;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown button[class*="text-red-"] {
+  color: #b42318 !important;
+}
+
+:root[data-theme="light"] body:has(.settings-page) .app-background-video {
+  opacity: 0;
+}
+
+:root[data-theme="light"] body:has(.settings-page) .app-background-overlay {
+  display: none;
+}
+
+:root[data-theme="light"] .settings-page {
+  background-color: #eaf1f8 !important;
+  color: #1d2939;
+}
+
+:root[data-theme="light"] .settings-page [class~="bg-white/5"],
+:root[data-theme="light"] .settings-page [class~="bg-white/10"] {
+  background-color: #ffffff !important;
+  backdrop-filter: none;
+}
+
+:root[data-theme="light"] .settings-page [class~="bg-white/15"] {
+  background-color: #eaf1f8 !important;
+}
+
+:root[data-theme="light"] .settings-page [class~="bg-[#071B38]"] {
+  background-color: #ffffff !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="border-white/"] {
+  border-color: #d0d5dd !important;
+}
+
+:root[data-theme="light"] .settings-page [class~="text-white"] {
+  color: #344054 !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="text-white/"] {
+  color: #667085 !important;
+}
+
+:root[data-theme="light"] .settings-page button[class~="text-white"]:not([class*="bg-white"]) {
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="text-red-"] {
+  color: #b42318 !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="text-green-"] {
+  color: #027a48 !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="text-yellow-"] {
+  color: #b54708 !important;
+}
