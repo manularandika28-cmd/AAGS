@@ -231,15 +231,6 @@ export const getHODDashboard = async (req, res) => {
       [departmentId]
     );
 
-    const medicalCountResult = await pool.query(
-      `SELECT COUNT(*) AS total
-      FROM medical_submissions ms
-      JOIN students st ON ms.student_id = st.student_id
-      WHERE st.department_id = $1
-        AND LOWER(ms.status::text) = 'pending'`,
-      [departmentId]
-    );
-
     const activeSessionsResult = await pool.query(
       `SELECT COUNT(*) AS total
       FROM sessions s
@@ -263,7 +254,9 @@ export const getHODDashboard = async (req, res) => {
         c.course_code AS code,
         COALESCE(lc.lecturers, 'No Lecturer Assigned') AS lecturer,
         COALESCE(ec.student_count, 0) AS students,
-        COALESCE(ac.avg_attendance, 0) AS avg_attendance
+        COALESCE(ac.avg_attendance, 0) AS avg_attendance,
+        trend.recent_avg_attendance,
+        trend.previous_avg_attendance
       FROM courses c
       LEFT JOIN LATERAL (
         SELECT STRING_AGG(DISTINCT l.name, ', ') AS lecturers
@@ -288,33 +281,38 @@ export const getHODDashboard = async (req, res) => {
         WHERE s.course_id = c.course_id
           AND s.session_date <= NOW()
       ) ac ON true
+      LEFT JOIN LATERAL (
+        SELECT
+          ROUND(
+            100.0 *
+            COUNT(ar.attendance_id) FILTER (
+              WHERE s.session_date >= CURRENT_DATE - INTERVAL '29 days'
+                AND LOWER(ar.status::text) = 'present'
+            )
+            / NULLIF(COUNT(ar.attendance_id) FILTER (
+              WHERE s.session_date >= CURRENT_DATE - INTERVAL '29 days'
+            ), 0),
+            1
+          ) AS recent_avg_attendance,
+          ROUND(
+            100.0 *
+            COUNT(ar.attendance_id) FILTER (
+              WHERE s.session_date < CURRENT_DATE - INTERVAL '29 days'
+                AND LOWER(ar.status::text) = 'present'
+            )
+            / NULLIF(COUNT(ar.attendance_id) FILTER (
+              WHERE s.session_date < CURRENT_DATE - INTERVAL '29 days'
+            ), 0),
+            1
+          ) AS previous_avg_attendance
+        FROM sessions s
+        JOIN attendance_records ar ON ar.session_id = s.session_id
+        WHERE s.course_id = c.course_id
+          AND s.session_date >= CURRENT_DATE - INTERVAL '59 days'
+          AND s.session_date < CURRENT_DATE + INTERVAL '1 day'
+      ) trend ON true
       WHERE c.department_id = $1
       ORDER BY c.course_code`,
-      [departmentId]
-    );
-
-    const medicalQueueResult = await pool.query(
-      `SELECT
-        ms.submission_id,
-        st.student_id,
-        st.student_name,
-        ms.description,
-        ms.date_from,
-        ms.date_to,
-        ms.status,
-        ms.submitted_at,
-        l.name AS lecturer_name
-      FROM medical_submissions ms
-      JOIN students st ON ms.student_id = st.student_id
-      LEFT JOIN enrollments e ON st.student_id = e.student_id
-      LEFT JOIN course_lecturers cl ON e.course_id = cl.course_id
-      LEFT JOIN lecturers l ON cl.lecturer_id = l.lecturer_id
-      LEFT JOIN courses c ON e.course_id = c.course_id
-      WHERE st.department_id = $1
-      GROUP BY ms.submission_id, st.student_id, st.student_name, ms.description,
-        ms.date_from, ms.date_to, ms.status, ms.submitted_at, l.name
-      ORDER BY ms.submitted_at ASC
-      LIMIT 5`,
       [departmentId]
     );
 
@@ -326,18 +324,19 @@ export const getHODDashboard = async (req, res) => {
       department: { id: departmentId, name: hod.dep_name },
       metrics: {
         attendanceAverage: Number(attendanceResult.rows[0]?.average || 0),
-        pendingMedicals: Number(medicalCountResult.rows[0]?.total || 0),
-        activeSessionsToday: Number(activeSessionsResult.rows[0]?.total || 0),
-        staffOnLeave: null
+        activeSessionsToday: Number(activeSessionsResult.rows[0]?.total || 0)
       },
       modules: modulesResult.rows.map((row) => {
         const attendance = Number(row.avg_attendance || 0);
-        let trend = 'stable';
-
-        if (attendance >= 80) {
-          trend = 'up';
-        } else if (attendance < 70) {
-          trend = 'down';
+        let trend = null;
+        if (row.recent_avg_attendance !== null && row.previous_avg_attendance !== null) {
+          const recentAttendance = Number(row.recent_avg_attendance);
+          const previousAttendance = Number(row.previous_avg_attendance);
+          trend = recentAttendance > previousAttendance
+            ? 'up'
+            : recentAttendance < previousAttendance
+              ? 'down'
+              : 'stable';
         }
 
         return {
@@ -348,18 +347,7 @@ export const getHODDashboard = async (req, res) => {
           avgAttendance: attendance,
           status: trend
         };
-      }),
-      medicalQueue: medicalQueueResult.rows.map((row) => ({
-        id: row.submission_id,
-        studentId: row.student_id,
-        studentName: row.student_name,
-        description: row.description,
-        dateFrom: row.date_from,
-        dateTo: row.date_to,
-        status: row.status,
-        submittedAt: row.submitted_at,
-        lecturer: row.lecturer_name
-      }))
+      })
     });
   } catch (error) {
     console.error('HOD dashboard error:', error);
@@ -492,6 +480,160 @@ export const getHODMedicalReview = async (req, res) => {
       error: 'Failed to load medical review data',
       details: error.message
     });
+  }
+};
+
+export const getHodCourseEnrollments = async (req, res) => {
+  const hodId = req.user?.userId || req.user?.id || req.user?.hod_id;
+  const courseId = Number(req.params.courseId);
+
+  if (!hodId) {
+    return res.status(401).json({ error: 'HOD identity not found' });
+  }
+  if (!Number.isInteger(courseId) || courseId <= 0) {
+    return res.status(400).json({ error: 'A valid course ID is required' });
+  }
+
+  try {
+    const departmentId = await getHodDepartmentId(hodId);
+    if (!departmentId) {
+      return res.status(403).json({ error: 'Your HOD account is not assigned to a department' });
+    }
+
+    const courseResult = await pool.query(
+      `SELECT course_id, course_code
+       FROM courses
+       WHERE course_id = $1 AND department_id = $2`,
+      [courseId, departmentId]
+    );
+    if (courseResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Course not found in your department' });
+    }
+
+    const [enrolledResult, availableResult] = await Promise.all([
+      pool.query(
+        `SELECT s.student_id AS id, s.student_name AS name, d.dep_name AS department
+         FROM enrollments e
+         JOIN students s ON s.student_id = e.student_id
+         LEFT JOIN departments d ON d.department_id = s.department_id
+         WHERE e.course_id = $1
+         ORDER BY s.student_name`,
+        [courseId]
+      ),
+      pool.query(
+        `SELECT s.student_id AS id, s.student_name AS name, d.dep_name AS department
+         FROM students s
+         LEFT JOIN departments d ON d.department_id = s.department_id
+         WHERE s.is_active = true
+           AND NOT EXISTS (
+             SELECT 1
+             FROM enrollments e
+             WHERE e.course_id = $1 AND e.student_id = s.student_id
+           )
+         ORDER BY s.student_name`,
+        [courseId]
+      )
+    ]);
+
+    return res.json({
+      course: courseResult.rows[0],
+      enrolledStudents: enrolledResult.rows,
+      availableStudents: availableResult.rows
+    });
+  } catch (error) {
+    console.error('HOD course enrollment fetch error:', error);
+    return res.status(500).json({ error: 'Could not load course enrollments' });
+  }
+};
+
+export const addHodCourseEnrollment = async (req, res) => {
+  const hodId = req.user?.userId || req.user?.id || req.user?.hod_id;
+  const courseId = Number(req.params.courseId);
+  const studentId = Number(req.body?.studentId);
+
+  if (!hodId) {
+    return res.status(401).json({ error: 'HOD identity not found' });
+  }
+  if (!Number.isInteger(courseId) || courseId <= 0 || !Number.isInteger(studentId) || studentId <= 0) {
+    return res.status(400).json({ error: 'Valid course and student IDs are required' });
+  }
+
+  try {
+    const departmentId = await getHodDepartmentId(hodId);
+    if (!departmentId) {
+      return res.status(403).json({ error: 'Your HOD account is not assigned to a department' });
+    }
+
+    const courseResult = await pool.query(
+      `SELECT 1 FROM courses WHERE course_id = $1 AND department_id = $2`,
+      [courseId, departmentId]
+    );
+    if (courseResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Course not found in your department' });
+    }
+
+    const studentResult = await pool.query(
+      `SELECT 1 FROM students WHERE student_id = $1 AND is_active = true`,
+      [studentId]
+    );
+    if (studentResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Active student not found' });
+    }
+
+    const enrollmentResult = await pool.query(
+      `INSERT INTO enrollments (course_id, student_id)
+       VALUES ($1, $2)
+       ON CONFLICT (course_id, student_id) DO NOTHING
+       RETURNING course_id, student_id`,
+      [courseId, studentId]
+    );
+    if (enrollmentResult.rows.length === 0) {
+      return res.status(409).json({ error: 'Student is already enrolled in this course' });
+    }
+
+    return res.status(201).json({ enrollment: enrollmentResult.rows[0] });
+  } catch (error) {
+    console.error('HOD course enrollment add error:', error);
+    return res.status(500).json({ error: 'Could not enroll student in this course' });
+  }
+};
+
+export const removeHodCourseEnrollment = async (req, res) => {
+  const hodId = req.user?.userId || req.user?.id || req.user?.hod_id;
+  const courseId = Number(req.params.courseId);
+  const studentId = Number(req.params.studentId);
+
+  if (!hodId) {
+    return res.status(401).json({ error: 'HOD identity not found' });
+  }
+  if (!Number.isInteger(courseId) || courseId <= 0 || !Number.isInteger(studentId) || studentId <= 0) {
+    return res.status(400).json({ error: 'Valid course and student IDs are required' });
+  }
+
+  try {
+    const departmentId = await getHodDepartmentId(hodId);
+    if (!departmentId) {
+      return res.status(403).json({ error: 'Your HOD account is not assigned to a department' });
+    }
+
+    const result = await pool.query(
+      `DELETE FROM enrollments e
+       USING courses c
+       WHERE e.course_id = c.course_id
+         AND e.course_id = $1
+         AND e.student_id = $2
+         AND c.department_id = $3
+       RETURNING e.course_id, e.student_id`,
+      [courseId, studentId, departmentId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Enrollment not found in your department' });
+    }
+
+    return res.json({ enrollment: result.rows[0] });
+  } catch (error) {
+    console.error('HOD course enrollment removal error:', error);
+    return res.status(500).json({ error: 'Could not remove student enrollment' });
   }
 };
 
