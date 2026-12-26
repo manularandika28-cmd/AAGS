@@ -17,6 +17,7 @@ import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
 import API, { updateHodMedicalReview } from '../../lib/api';
 
+// Filter choices shown in the status dropdown.
 const FILTERS = [
   ['pending', 'Pending'],
   ['approved', 'Approved'],
@@ -26,6 +27,7 @@ const FILTERS = [
   ['all', 'All records']
 ];
 
+// Text shown beside each submission status.
 const STATUS_LABELS = {
   pending: 'Requires HOD Approval',
   approved: 'Approved',
@@ -33,6 +35,7 @@ const STATUS_LABELS = {
   forwarded_to_dean: 'Forwarded to Dean'
 };
 
+// Converts API date values into a simple, readable date; invalid or missing values show a fallback.
 const formatDate = (value) => {
   if (!value) return 'Not provided';
   const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
@@ -41,6 +44,7 @@ const formatDate = (value) => {
     : date.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
+// Builds one or two initials for the circular student avatar.
 const getInitials = (name) => String(name || 'Student')
   .trim()
   .split(/\s+/)
@@ -49,6 +53,7 @@ const getInitials = (name) => String(name || 'Student')
   .join('')
   .toUpperCase();
 
+// Reads an API error message, including when the server sends an error as a Blob.
 const getRequestErrorMessage = async (requestError, fallback) => {
   const data = requestError.response?.data;
   if (data instanceof Blob) {
@@ -62,7 +67,9 @@ const getRequestErrorMessage = async (requestError, fallback) => {
   return data?.error || fallback;
 };
 
+// Main HOD medical-review component. It lists submissions and allows approve, reject, or dean-forward actions.
 export default function MedicalReview() {
+  // Search/filter state, loading state, review messages, and the currently expanded submission.
   const [medicals, setMedicals] = useState([]);
   const [stats, setStats] = useState({ pending: 0, approvedThisMonth: 0 });
   const [searchTerm, setSearchTerm] = useState('');
@@ -74,6 +81,7 @@ export default function MedicalReview() {
   const [success, setSuccess] = useState('');
   const [documentPreview, setDocumentPreview] = useState(null);
 
+  // Loads submissions and the pending/approved summary cards from the HOD API.
   const loadMedicals = async () => {
     try {
       setError('');
@@ -91,6 +99,7 @@ export default function MedicalReview() {
     loadMedicals();
   }, []);
 
+  // Filters the submission list by selected status and search text. This is a derived UI list.
   const visibleMedicals = useMemo(() => {
     const search = searchTerm.trim().toLowerCase();
     return medicals.filter((medical) => {
@@ -113,6 +122,7 @@ export default function MedicalReview() {
   }, [medicals, searchTerm, statusFilter]);
 
   useEffect(() => {
+    // Keep an expanded submission open or move to the first visible submission.
     if (!visibleMedicals.some((medical) => medical.submission_id === expandedId)) {
       setExpandedId(visibleMedicals[0]?.submission_id ?? null);
     }
@@ -120,6 +130,7 @@ export default function MedicalReview() {
 
   const expandedMedical = visibleMedicals.find((medical) => medical.submission_id === expandedId);
 
+  // Downloads the selected certificate as a Blob so images and PDFs can be previewed safely.
   useEffect(() => {
     if (!expandedMedical?.file_path) {
       setDocumentPreview(expandedMedical
@@ -165,6 +176,7 @@ export default function MedicalReview() {
     };
   }, [expandedMedical?.submission_id, expandedMedical?.file_path]);
 
+  // Approves, rejects, or forwards the selected submission and then reloads server data.
   const updateStatus = async (medical, action) => {
     setBusyId(medical.submission_id);
     setError('');
@@ -204,11 +216,13 @@ export default function MedicalReview() {
   const isPdf = documentType === 'application/pdf' || documentExtension === 'pdf';
 
   return (
+    // The outer flex layout places the shared sidebar on the left and page content on the right.
     <div className="flex min-h-screen font-sans text-slate-800">
       <Sidenavbar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topnavbar />
         <main className="flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
+          {/* Page title and summary cards: edit text, spacing, and card classes here. */}
           <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
               <h1 className="text-2xl font-extrabold text-white sm:text-3xl">HOD Medical Review</h1>
@@ -228,9 +242,11 @@ export default function MedicalReview() {
             </div>
           </header>
 
+          {/* Red alert for API/form failures; green status box confirms successful updates. */}
           {error && <div role="alert" className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 sm:text-sm"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
           {success && <div role="status" className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800 sm:text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{success}</div>}
 
+          {/* Medical queue card: border, background, shadow, search, and status filter are controlled here. */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
             <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
               <div className="flex items-center gap-2"><FileText className="h-4 w-4 text-indigo-600" /><h2 className="text-sm font-bold text-slate-900">{FILTERS.find(([value]) => value === statusFilter)?.[1]} Queue</h2><span className="text-xs text-slate-500">({visibleMedicals.length})</span></div>
@@ -248,10 +264,12 @@ export default function MedicalReview() {
                   const isExpanded = expandedId === medical.submission_id;
                   const badgeClass = status === 'pending' ? 'bg-amber-50 text-amber-700' : status === 'approved' ? 'bg-emerald-50 text-emerald-700' : status === 'rejected' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600';
                   if (!isExpanded) {
+                    // Collapsed row: change avatar, status badge, or hover background in this button's classes.
                     return <button key={medical.submission_id} type="button" onClick={() => setExpandedId(medical.submission_id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 sm:px-5"><span className="flex min-w-0 items-center gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{getInitials(medical.student_name)}</span><span className="min-w-0"><span className="block truncate text-xs font-bold text-slate-800 sm:text-sm">{medical.student_name || 'Student'}</span><span className="block font-mono text-[10px] text-slate-500">{medical.student_id}</span></span></span><span className={`shrink-0 rounded px-2 py-1 text-[10px] font-bold ${badgeClass}`}>{STATUS_LABELS[status] || status}</span></button>;
                   }
 
                   return (
+                    // Expanded article: student details are left, reason/actions center, and certificate preview right.
                     <article key={medical.submission_id} className="p-4 sm:p-5">
                       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-4">
                         <div className="space-y-4 lg:col-span-3">
