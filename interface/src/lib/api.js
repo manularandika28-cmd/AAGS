@@ -68,6 +68,20 @@ export async function api(path, options = {}) {
 export const getHodDashboard = () =>
     api('/hod/dashboard');
 
+export const getHodCourseEnrollments = (courseId) =>
+  api(`/hod/courses/${courseId}/enrollments`);
+
+export const addHodCourseEnrollment = (courseId, studentId) =>
+  api(`/hod/courses/${courseId}/enrollments`, {
+    method: 'POST',
+    body: JSON.stringify({ studentId })
+  });
+
+export const removeHodCourseEnrollment = (courseId, studentId) =>
+  api(`/hod/courses/${courseId}/enrollments/${studentId}`, {
+    method: 'DELETE'
+  });
+
 export const getHodMedicalReviews = () =>
     api('/hod/medicals');
 

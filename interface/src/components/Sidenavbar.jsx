@@ -21,12 +21,16 @@ import {
 import logo from '../Assets/logo.svg';
 import { useAuth } from '../context/AuthContext';
 
+// Shared role-aware sidebar component. It filters navigation links for the logged-in role.
 const Sidenavbar = () => {
+  // Read the signed-in user and logout action from the authentication context.
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
+  // false shows the full-width sidebar; true shows the compact icon-only sidebar.
   const [collapsed, setCollapsed] = useState(false);
 
+  // Logout clears authentication, then redirects to the login page.
   const handleLogout = () => {
     logout();
     navigate('/Login', { replace: true });
@@ -46,6 +50,7 @@ const Sidenavbar = () => {
 
   const basePath = roleBasePaths[user.role];
 
+  // Shared navigation definitions: edit paths, icons, labels, or role visibility in this list.
   const allNavItems = [
     {
       name: 'DASHBOARD',

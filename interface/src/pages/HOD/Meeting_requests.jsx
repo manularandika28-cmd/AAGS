@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
 import { createHodMeeting, getHodMeetings, updateHodMeeting } from '../../lib/api';
@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 
+// User-friendly labels for meeting status values returned by the API.
 const statusLabels = {
   pending: 'Pending',
   confirmed: 'Approved',
@@ -20,6 +21,9 @@ const statusLabels = {
   cancelled: 'Cancelled'
 };
 
+const INITIAL_MEETING_LIMIT = 5;
+
+// Creates short initials for circular student and lecturer avatars.
 const getInitials = (name = '') =>
   String(name)
     .trim()
@@ -29,6 +33,7 @@ const getInitials = (name = '') =>
     .slice(0, 2)
     .toUpperCase() || 'ST';
 
+// Produces today's date in YYYY-MM-DD format for date inputs.
 const getTodayKey = () => {
   const today = new Date();
   const month = String(today.getMonth() + 1).padStart(2, '0');
@@ -36,6 +41,7 @@ const getTodayKey = () => {
   return `${today.getFullYear()}-${month}-${day}`;
 };
 
+// Converts a 24-hour time such as 09:00 into readable 12-hour text.
 const formatMeetingTime = (time) => {
   if (!time) return 'Time not set';
   const [hours, minutes] = String(time).split(':');
@@ -44,12 +50,16 @@ const formatMeetingTime = (time) => {
   return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 };
 
+// Main HOD meeting-management component. It displays requests, allows decisions, and creates meetings.
 export default function MeetingRequests() {
+  // Request lists, summary counts, form options, search values, and loading/message state.
   const [meetings, setMeetings] = useState([]);
   const [counts, setCounts] = useState({ pending: 0, confirmedToday: 0, rejected: 0 });
   const [lecturers, setLecturers] = useState([]);
   const [students, setStudents] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [showAllMeetingRequests, setShowAllMeetingRequests] = useState(false);
   const [lecturerSearch, setLecturerSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -65,7 +75,9 @@ export default function MeetingRequests() {
     preferredTime: '09:00',
     purpose: ''
   }));
+  const meetingRequestsRef = useRef(null);
 
+  // Fetches requests plus department lecturers/students. quiet=true changes the refresh indicator only.
   const fetchMeetings = useCallback(async (quiet = false) => {
     try {
       quiet ? setRefreshing(true) : setLoading(true);
@@ -90,17 +102,37 @@ export default function MeetingRequests() {
 
   useEffect(() => {
     fetchMeetings();
+    const liveRefresh = window.setInterval(() => fetchMeetings(true), 15000);
+    const refreshOnVisible = () => {
+      if (document.visibilityState === 'visible') fetchMeetings(true);
+    };
+    document.addEventListener('visibilitychange', refreshOnVisible);
+    return () => {
+      window.clearInterval(liveRefresh);
+      document.removeEventListener('visibilitychange', refreshOnVisible);
+    };
   }, [fetchMeetings]);
 
+  // Applies the student/topic search term to the meeting table.
   const filteredMeetings = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    if (!term) return meetings;
-    return meetings.filter((meeting) =>
-      [meeting.studentName, meeting.studentId, meeting.lecturerName, meeting.purpose]
-        .some((value) => String(value || '').toLowerCase().includes(term))
-    );
-  }, [meetings, searchTerm]);
+    return meetings.filter((meeting) => {
+      const statusMatches = statusFilter === 'all'
+        || String(meeting.status || '').toLowerCase() === statusFilter;
+      const searchMatches = !term || [
+        meeting.studentName,
+        meeting.studentId,
+        meeting.lecturerName,
+        meeting.purpose
+      ].some((value) => String(value || '').toLowerCase().includes(term));
+      return statusMatches && searchMatches;
+    });
+  }, [meetings, searchTerm, statusFilter]);
+  const visibleMeetings = showAllMeetingRequests
+    ? filteredMeetings
+    : filteredMeetings.slice(0, INITIAL_MEETING_LIMIT);
 
+  // Applies the lecturer search term to the schedule panel.
   const filteredLecturers = useMemo(() => {
     const term = lecturerSearch.trim().toLowerCase();
     if (!term) return lecturers;
@@ -110,6 +142,7 @@ export default function MeetingRequests() {
     );
   }, [lecturers, lecturerSearch]);
 
+  // Builds today's confirmed schedule and sorts it by meeting time.
   const todaySchedule = useMemo(() => meetings
     .filter((meeting) =>
       String(meeting.status).toLowerCase() === 'confirmed' &&
@@ -119,6 +152,13 @@ export default function MeetingRequests() {
       String(first.confirmedTime || first.preferredTime || '')
         .localeCompare(String(second.confirmedTime || second.preferredTime || ''))
     ), [meetings]);
+
+  const showRequestsByStatus = (status) => {
+    setStatusFilter(status);
+    setSearchTerm('');
+    setShowAllMeetingRequests(false);
+    meetingRequestsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleStatusChange = async (requestId, status) => {
     try {
@@ -160,6 +200,7 @@ export default function MeetingRequests() {
   };
 
   return (
+    // Outer layout: shared sidebar and top navbar wrap the meeting-management page.
     <div className="hod-workspace-page hod-meeting-requests-page flex min-h-screen text-slate-800 font-sans antialiased">
       <Sidenavbar />
       <div className="flex-1 flex flex-col min-h-screen overflow-y-auto">
@@ -186,6 +227,7 @@ export default function MeetingRequests() {
             </div>
           </div>
 
+          {/* API error and success notifications. */}
           {error && (
             <div className="flex items-center justify-between gap-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg p-3 text-sm">
               <span>{error}</span>
@@ -194,6 +236,7 @@ export default function MeetingRequests() {
           )}
           {notice && <p className="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg p-3 text-sm">{notice}</p>}
 
+          {/* Modal overlay and form for scheduling a new meeting. */}
           {showCreateForm && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
               <form onSubmit={handleCreateMeeting} className="relative w-full max-w-lg space-y-4 rounded-xl bg-white p-6 shadow-2xl">
@@ -230,40 +273,87 @@ export default function MeetingRequests() {
             </div>
           )}
 
+          {/* Summary cards for pending, approved-today, and rejected request counts. */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4 shadow-sm">
+            <button
+              type="button"
+              onClick={() => showRequestsByStatus('pending')}
+              aria-controls="department-meeting-requests"
+              aria-label={`Show ${counts.pending} pending meeting requests`}
+              className="w-full bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4 text-left shadow-sm transition hover:border-amber-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
               <div className="p-3 bg-amber-50 text-amber-500 rounded-full"><Clock className="w-6 h-6" /></div>
               <div><span className="text-xs font-medium text-slate-500 block">Pending Requests</span><span className="text-2xl font-bold text-slate-900">{counts.pending}</span></div>
-            </div>
-            <div className="bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4 shadow-sm">
+            </button>
+            <button
+              type="button"
+              onClick={() => showRequestsByStatus('confirmed')}
+              aria-controls="department-meeting-requests"
+              aria-label={`Show ${counts.confirmedToday} approved meeting requests`}
+              className="w-full bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4 text-left shadow-sm transition hover:border-emerald-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
               <div className="p-3 bg-emerald-50 text-emerald-500 rounded-full"><CheckCircle2 className="w-6 h-6" /></div>
               <div><span className="text-xs font-medium text-slate-500 block">Approved Today</span><span className="text-2xl font-bold text-slate-900">{counts.confirmedToday}</span></div>
-            </div>
-            <div className="bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4 shadow-sm">
+            </button>
+            <button
+              type="button"
+              onClick={() => showRequestsByStatus('rejected')}
+              aria-controls="department-meeting-requests"
+              aria-label={`Show ${counts.rejected} rejected meeting requests`}
+              className="w-full bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4 text-left shadow-sm transition hover:border-rose-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+            >
               <div className="p-3 bg-rose-50 text-rose-500 rounded-full"><AlertTriangle className="w-6 h-6" /></div>
               <div><span className="text-xs font-medium text-slate-500 block">Rejected Requests</span><span className="text-2xl font-bold text-slate-900">{counts.rejected}</span></div>
-            </div>
+            </button>
           </div>
 
+          {/* Main request table plus right-side today's schedule and lecturer panels. */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            <section className="xl:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
+            <section
+              ref={meetingRequestsRef}
+              id="department-meeting-requests"
+              className="xl:col-span-2 scroll-mt-4 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+            >
+              {/* Request table card: heading/search classes control the top bar; table classes control columns and hover style. */}
+              <div className="p-5 border-b border-slate-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h2 className="font-bold text-slate-800">Department Meeting Requests</h2>
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="search"
-                    placeholder="Search student or topic..."
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    className="w-56 pl-8 pr-3 py-2 text-xs bg-slate-50 rounded-lg border border-slate-200 outline-none focus:border-indigo-500"
-                  />
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <select
+                    aria-label="Filter meeting requests by status"
+                    value={statusFilter}
+                    onChange={(event) => {
+                      setStatusFilter(event.target.value);
+                      setShowAllMeetingRequests(false);
+                    }}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-indigo-500"
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="search"
+                      placeholder="Search student or topic..."
+                      value={searchTerm}
+                      onChange={(event) => {
+                        setSearchTerm(event.target.value);
+                        setShowAllMeetingRequests(false);
+                      }}
+                      className="w-full sm:w-56 pl-8 pr-3 py-2 text-xs bg-slate-50 rounded-lg border border-slate-200 outline-none focus:border-indigo-500"
+                    />
+                  </div>
                 </div>
               </div>
               {loading ? (
                 <p className="p-10 text-center text-sm text-slate-500">Loading meeting requests...</p>
               ) : filteredMeetings.length === 0 ? (
-                <p className="p-10 text-center text-sm text-slate-500">No meeting requests found.</p>
+                <p className="p-10 text-center text-sm text-slate-500">
+                  {statusFilter === 'rejected' ? 'No rejected meeting requests found.' : 'No meeting requests found.'}
+                </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -277,7 +367,7 @@ export default function MeetingRequests() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filteredMeetings.map((meeting) => {
+                      {visibleMeetings.map((meeting) => {
                         const status = String(meeting.status || 'pending').toLowerCase();
                         const pending = status === 'pending';
                         return (
@@ -314,9 +404,24 @@ export default function MeetingRequests() {
                   </table>
                 </div>
               )}
+              {!loading && filteredMeetings.length > INITIAL_MEETING_LIMIT && (
+                <div className="border-t border-slate-100 px-4 py-3 text-center">
+                  <button
+                    type="button"
+                    aria-expanded={showAllMeetingRequests}
+                    onClick={() => setShowAllMeetingRequests((isExpanded) => !isExpanded)}
+                    className="text-xs font-semibold text-indigo-700 transition-colors hover:text-indigo-900"
+                  >
+                    {showAllMeetingRequests
+                      ? 'See less'
+                      : `See more (${filteredMeetings.length - INITIAL_MEETING_LIMIT} more)`}
+                  </button>
+                </div>
+              )}
             </section>
 
             <div className="space-y-6">
+              {/* Right sidebar cards show today's schedule and searchable department lecturers. */}
               <section className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                 <div className="flex items-center gap-2"><CalendarDays className="w-4 h-4 text-indigo-600" /><h2 className="font-bold text-slate-800 text-sm">Confirmed Schedule Today</h2></div>
                 <div className="mt-4 space-y-3">
@@ -331,7 +436,20 @@ export default function MeetingRequests() {
               </section>
 
               <section className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-                <h2 className="font-bold text-slate-800 text-sm">Department Lecturer Schedules</h2>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <h2 className="font-bold text-slate-800 text-sm">Department Lecturer Schedules</h2>
+                  <div className="relative shrink-0 sm:w-40">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="search"
+                      placeholder="Search lecturers..."
+                      aria-label="Search lecturers by name or email"
+                      value={lecturerSearch}
+                      onChange={(event) => setLecturerSearch(event.target.value)}
+                      className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 rounded-lg border border-slate-200 outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
                 <div className="mt-4 space-y-3">
                   {filteredLecturers.length === 0 ? <p className="text-xs text-slate-500">No lecturers found.</p> : filteredLecturers.map((lecturer) => (
                     <div key={lecturer.id} className="flex items-center justify-between gap-3">
@@ -340,7 +458,6 @@ export default function MeetingRequests() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" placeholder="Search lecturers..." value={lecturerSearch} onChange={(event) => setLecturerSearch(event.target.value)} className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 rounded-lg border border-slate-200 outline-none focus:border-indigo-500" /></div>
               </section>
             </div>
           </div>

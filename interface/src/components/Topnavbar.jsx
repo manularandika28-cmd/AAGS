@@ -12,8 +12,10 @@ import {
 
 import { useAuth } from '../context/AuthContext';
 
+// Backend base used for notification and profile-picture requests.
 const API_BASE = 'http://localhost:3000/api';
 
+// Shared top navbar component. It shows notifications, profile actions, and profile image.
 const Topnavbar = () => {
     const navigate = useNavigate();
 
@@ -418,6 +420,7 @@ const Topnavbar = () => {
     const initials =
         getInitials(user.name);
 
+    // The navbar is a white-glass panel; title, notification button, and profile menu are aligned here.
     return (
         <header
             className="
@@ -534,6 +537,7 @@ const Topnavbar = () => {
                     {notificationOpen && (
                         <div
                             className="
+                                app-topbar-dropdown
                                 absolute
                                 right-0
                                 top-9
@@ -918,6 +922,7 @@ const Topnavbar = () => {
                     {profileOpen && (
                         <div
                             className="
+                                app-topbar-dropdown
                                 absolute
                                 right-0
                                 top-12

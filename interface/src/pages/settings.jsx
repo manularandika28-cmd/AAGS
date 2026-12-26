@@ -515,7 +515,7 @@ setProfile((prev) => ({
         profile || user;
 
     return (
-        <div className="min-h-screen bg-[#051E3D] text-white">
+        <div className="settings-page min-h-screen bg-[#051E3D] text-white">
 
             <Topnavbar />
 

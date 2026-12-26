@@ -5,6 +5,9 @@ import {
   updateHodMedicalStatus,
   getHodMedicalDocument,
   getHODDashboard,
+  getHodCourseEnrollments,
+  addHodCourseEnrollment,
+  removeHodCourseEnrollment,
   getHODMedicalReview,
   approveMedicalSubmission,
   rejectMedicalSubmission,
@@ -18,6 +21,9 @@ const router = express.Router();
 router.use(verifyToken, authorize('HOD'));
 
 router.get('/dashboard', getHODDashboard);
+router.get('/courses/:courseId/enrollments', getHodCourseEnrollments);
+router.post('/courses/:courseId/enrollments', addHodCourseEnrollment);
+router.delete('/courses/:courseId/enrollments/:studentId', removeHodCourseEnrollment);
 router.get('/medicals', getHodMedicalQueue);
 router.patch('/medicals/:submissionId/:action', updateHodMedicalStatus);
 router.get('/medicals/:submissionId/document', getHodMedicalDocument);
