@@ -1,4 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import '../../styles/theme.css';
+import '../../styles/components.css';
+import '../../styles/layout.css';
 import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +22,22 @@ import {
   Clock,
   BookOpen
 } from 'lucide-react';
+
+const StatCard = ({ title, value, description, icon: Icon, variant = 'blue', children }) => (
+  <div className="stat-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+    <div>
+      <div className="stat-card-header">
+        <span className="stat-card-title">{title}</span>
+        <div className={`stat-card-icon stat-icon-${variant}`}>
+          <Icon size={19} strokeWidth={1.8} />
+        </div>
+      </div>
+      <div className="stat-card-value">{value}</div>
+      <p className="stat-card-description">{description}</p>
+    </div>
+    {children}
+  </div>
+);
 
 const StudentDashboard = () => {
   const { user } = useAuth();
@@ -135,9 +154,9 @@ const StudentDashboard = () => {
 
   // Colour tier for an individual course's attendance percentage
   const getPctStyle = (pct) => {
-    if (pct < 60) return { bar: 'bg-rose-500', text: 'text-rose-600', chip: 'bg-rose-50 border-rose-200' };
-    if (pct < 70) return { bar: 'bg-amber-500', text: 'text-amber-600', chip: 'bg-amber-50 border-amber-200' };
-    return { bar: 'bg-yellow-500', text: 'text-yellow-700', chip: 'bg-yellow-50 border-yellow-200' };
+    if (pct < 60) return { text: 'text-rose-400', chip: 'rgba(244, 63, 94, 0.10)', border: 'rgba(244, 63, 94, 0.28)' };
+    if (pct < 70) return { text: 'text-amber-400', chip: 'rgba(245, 158, 11, 0.10)', border: 'rgba(245, 158, 11, 0.28)' };
+    return { text: 'text-yellow-300', chip: 'rgba(234, 179, 8, 0.10)', border: 'rgba(234, 179, 8, 0.28)' };
   };
 
   return (
