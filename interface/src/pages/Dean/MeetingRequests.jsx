@@ -14,6 +14,10 @@ import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
 import { useAuth } from '../../context/AuthContext';
 
+import '../../styles/theme.css';
+import '../../styles/components.css';
+import '../../styles/layout.css';
+
 const API_BASE = 'http://localhost:3000/api/dean';
 
 export default function DeanMeetingRequests() {
@@ -25,10 +29,6 @@ export default function DeanMeetingRequests() {
     const [processingId, setProcessingId] = useState(null);
     const [error, setError] = useState('');
     const [filter, setFilter] = useState('pending');
-
-    // =========================================================
-    // FETCH MEETING REQUESTS
-    // =========================================================
 
     const fetchMeetingRequests = async (retry = true) => {
         setLoading(true);
@@ -44,10 +44,6 @@ export default function DeanMeetingRequests() {
                     },
                 }
             );
-
-            // -------------------------------------------------
-            // TOKEN EXPIRED
-            // -------------------------------------------------
 
             if (
                 response.status === 401 ||
@@ -100,10 +96,6 @@ export default function DeanMeetingRequests() {
         }
     };
 
-    // =========================================================
-    // LOAD WHEN PAGE / FILTER / TOKEN CHANGES
-    // =========================================================
-
     useEffect(() => {
 
         if (accessToken) {
@@ -111,18 +103,6 @@ export default function DeanMeetingRequests() {
         }
 
     }, [accessToken, filter]);
-
-    // =========================================================
-    // UPDATE REQUEST STATUS
-    //
-    // IMPORTANT:
-    // Database enum:
-    // pending
-    // accepted
-    // rejected
-    // cancelled
-    // completed
-    // =========================================================
 
     const updateRequestStatus = async (
         requestId,
@@ -160,10 +140,6 @@ export default function DeanMeetingRequests() {
                     },
                 }
             );
-
-            // -------------------------------------------------
-            // TOKEN EXPIRED
-            // -------------------------------------------------
 
             if (
                 response.status === 401 ||
@@ -243,10 +219,6 @@ export default function DeanMeetingRequests() {
         }
     };
 
-    // =========================================================
-    // FORMAT DATE
-    // =========================================================
-
     const formatDate = (date) => {
 
         if (!date) {
@@ -262,10 +234,6 @@ export default function DeanMeetingRequests() {
             }
         );
     };
-
-    // =========================================================
-    // FORMAT TIME
-    // =========================================================
 
     const formatTime = (time) => {
 
@@ -294,10 +262,6 @@ export default function DeanMeetingRequests() {
         );
     };
 
-    // =========================================================
-    // GET REQUESTER ROLE
-    // =========================================================
-
     const getRequesterRole = (request) => {
 
         if (
@@ -310,10 +274,6 @@ export default function DeanMeetingRequests() {
         return 'Lecturer';
     };
 
-    // =========================================================
-    // GET REQUESTER NAME
-    // =========================================================
-
     const getRequesterName = (request) => {
 
         return (
@@ -325,10 +285,6 @@ export default function DeanMeetingRequests() {
         );
     };
 
-    // =========================================================
-    // STATUS STYLE
-    // =========================================================
-
     const getStatusStyle = (status) => {
 
         switch (
@@ -336,35 +292,31 @@ export default function DeanMeetingRequests() {
         ) {
 
             case 'accepted':
-                return 'bg-emerald-100 text-emerald-700';
+                return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
 
             case 'rejected':
             case 'cancelled':
-                return 'bg-red-100 text-red-700';
+                return 'bg-red-500/10 text-red-600 dark:text-red-400';
 
             case 'completed':
-                return 'bg-blue-100 text-blue-700';
+                return 'bg-blue-500/10 text-blue-600 dark:text-blue-400';
 
             case 'pending':
             default:
-                return 'bg-amber-100 text-amber-700';
+                return 'bg-amber-500/10 text-amber-600 dark:text-amber-400';
         }
     };
 
-    // =========================================================
-    // PAGE
-    // =========================================================
-
     return (
 
-        <div className="flex min-h-screen">
+        <div className="app-layout">
 
             <Sidenavbar
                 activeItem="meeting-requests"
                 role="Dean"
             />
 
-            <div className="flex-1 flex flex-col">
+            <div className="app-main">
 
                 <Topnavbar
                     title="Dean Meeting Requests - AAGS"
@@ -373,73 +325,64 @@ export default function DeanMeetingRequests() {
                     userRole="Dean, FOT"
                 />
 
-                <main className="flex-1 p-8">
+                <main className="page-container admin-page">
 
-                    {/* =========================================
-                        HEADER
-                    ========================================= */}
+                    <div className="page-header">
 
-                    <div className="flex items-start justify-between mb-6">
+                        <div className="page-header-content">
 
-                        <div>
-
-                            <h1 className="text-2xl font-bold text-white">
+                            <h1 className="page-title">
                                 Meeting Requests
                             </h1>
 
-                            <p className="text-sm text-white/70 mt-1">
+                            <p className="page-description">
                                 Review meeting requests submitted
                                 by Lecturers and Heads of Department.
                             </p>
 
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={() =>
-                                fetchMeetingRequests()
-                            }
-                            disabled={loading}
-                            className="flex items-center gap-2 bg-[#071B38] hover:bg-[#0a2549] disabled:opacity-50 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
-                        >
+                        <div className="page-header-actions">
 
-                            <RefreshCw
-                                size={16}
-                                className={
-                                    loading
-                                        ? 'animate-spin'
-                                        : ''
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    fetchMeetingRequests()
                                 }
-                            />
+                                disabled={loading}
+                                className="app-button app-button-secondary"
+                            >
+                                <RefreshCw
+                                    size={16}
+                                    className={
+                                        loading
+                                            ? 'animate-spin'
+                                            : ''
+                                    }
+                                />
+                                Refresh
+                            </button>
 
-                            Refresh
-
-                        </button>
+                        </div>
 
                     </div>
 
-                    <hr className="border-slate-200 mb-6" />
-
-                    {/* =========================================
-                        POLICY
-                    ========================================= */}
-
-                    <div className="mb-6 rounded-xl border border-blue-300/30 bg-blue-500/10 backdrop-blur-xl p-4">
+                    <div className="app-panel p-4 mb-6">
 
                         <div className="flex items-start gap-3">
 
                             <AlertCircle
                                 size={19}
-                                className="text-blue-300 mt-0.5 shrink-0"
+                                className="text-blue-500 mt-0.5 shrink-0"
                             />
 
                             <div>
 
-                                <p className="text-sm font-semibold text-white">
+                                <p className="text-sm font-semibold text-[var(--component-text)]">
                                     Dean Meeting Policy
                                 </p>
 
-                                <p className="text-xs text-white/70 mt-1">
+                                <p className="text-xs text-[var(--component-text-secondary)] mt-1 leading-relaxed">
                                     Only Lecturers and Heads of
                                     Department can submit meeting
                                     requests to the Dean. Student
@@ -453,72 +396,18 @@ export default function DeanMeetingRequests() {
 
                     </div>
 
-                    {/* =========================================
-                        FILTER
-                    ========================================= */}
-
-                    <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-
-                        <div className="flex items-center gap-2">
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setFilter('pending')
-                                }
-                                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                    filter === 'pending'
-                                        ? 'bg-white text-[#071B38]'
-                                        : 'bg-white/10 text-white hover:bg-white/20'
-                                }`}
-                            >
-                                Pending
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setFilter('all')
-                                }
-                                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                    filter === 'all'
-                                        ? 'bg-white text-[#071B38]'
-                                        : 'bg-white/10 text-white hover:bg-white/20'
-                                }`}
-                            >
-                                All Requests
-                            </button>
-
-                        </div>
-
-                        <div className="text-sm text-white/70">
-
-                            {requests.length}{' '}
-
-                            {requests.length === 1
-                                ? 'request'
-                                : 'requests'}
-
-                        </div>
-
-                    </div>
-
-                    {/* =========================================
-                        ERROR
-                    ========================================= */}
-
                     {error && (
 
-                        <div className="mb-5 rounded-xl border border-red-300/30 bg-red-500/10 p-4">
+                        <div className="feedback-error mb-5">
 
                             <div className="flex items-center gap-3">
 
                                 <AlertCircle
                                     size={18}
-                                    className="text-red-300"
+                                    className="shrink-0"
                                 />
 
-                                <p className="text-sm text-red-200">
+                                <p className="text-sm">
                                     {error}
                                 </p>
 
@@ -528,234 +417,338 @@ export default function DeanMeetingRequests() {
 
                     )}
 
-                    {/* =========================================
-                        LOADING
-                    ========================================= */}
+                    <div className="stat-card">
 
-                    {loading && (
+                        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[var(--component-border)]">
 
-                        <div className="rounded-2xl bg-white/10 border border-white/20 p-12 text-center">
+                            <div className="flex items-center gap-2">
 
-                            <RefreshCw
-                                size={30}
-                                className="animate-spin text-white mx-auto mb-3"
-                            />
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setFilter('pending')
+                                    }
+                                    className={`app-button ${
+                                        filter === 'pending'
+                                            ? 'app-button-primary'
+                                            : 'app-button-secondary'
+                                    }`}
+                                >
+                                    Pending
+                                </button>
 
-                            <p className="text-sm text-white/70">
-                                Loading meeting requests...
-                            </p>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setFilter('all')
+                                    }
+                                    className={`app-button ${
+                                        filter === 'all'
+                                            ? 'app-button-primary'
+                                            : 'app-button-secondary'
+                                    }`}
+                                >
+                                    All Requests
+                                </button>
+
+                            </div>
+
+                            <div className="text-sm text-[var(--component-text-secondary)]">
+
+                                {requests.length}{' '}
+
+                                {requests.length === 1
+                                    ? 'request'
+                                    : 'requests'}
+
+                            </div>
 
                         </div>
 
-                    )}
+                        {loading && (
 
-                    {/* =========================================
-                        EMPTY
-                    ========================================= */}
+                            <div className="p-12 text-center">
 
-                    {!loading &&
-                        requests.length === 0 && (
-
-                            <div className="rounded-2xl bg-white/10 border border-white/20 p-12 text-center">
-
-                                <CalendarDays
-                                    size={42}
-                                    className="text-white/50 mx-auto mb-4"
+                                <RefreshCw
+                                    size={30}
+                                    className="animate-spin text-[var(--component-text-secondary)] mx-auto mb-3"
                                 />
 
-                                <h2 className="text-lg font-semibold text-white">
-                                    No meeting requests
-                                </h2>
-
-                                <p className="text-sm text-white/60 mt-2">
-                                    There are currently no meeting
-                                    requests matching this filter.
+                                <p className="text-sm text-[var(--component-text-secondary)]">
+                                    Loading meeting requests...
                                 </p>
 
                             </div>
 
                         )}
 
-                    {/* =========================================
-                        REQUEST LIST
-                    ========================================= */}
+                        {!loading &&
+                            requests.length === 0 && (
 
-                    {!loading &&
-                        requests.length > 0 && (
+                                <div className="p-12 text-center">
 
-                            <div className="space-y-4">
+                                    <div className="panel-icon mx-auto mb-4">
+                                        <CalendarDays size={32} />
+                                    </div>
 
-                                {requests.map((request) => {
+                                    <h2 className="text-lg font-semibold text-[var(--component-text)]">
+                                        No meeting requests
+                                    </h2>
 
-                                    const requesterRole =
-                                        getRequesterRole(
-                                            request
-                                        );
+                                    <p className="text-sm text-[var(--component-text-muted)] mt-2">
+                                        There are currently no meeting
+                                        requests matching this filter.
+                                    </p>
 
-                                    const requesterName =
-                                        getRequesterName(
-                                            request
-                                        );
+                                </div>
 
-                                    const status =
-                                        String(
-                                            request.status ||
-                                            'pending'
-                                        ).toLowerCase();
+                            )}
 
-                                    const isPending =
-                                        status === 'pending';
+                        {!loading &&
+                            requests.length > 0 && (
 
-                                    return (
+                                <div className="space-y-4 mt-5">
 
-                                        <div
-                                            key={
-                                                request.request_id
-                                            }
-                                            className="rounded-2xl p-5 shadow-xl backdrop-blur-2xl border border-white/30 bg-white/10"
-                                        >
+                                    {requests.map((request) => {
 
-                                            <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5">
+                                        const requesterRole =
+                                            getRequesterRole(
+                                                request
+                                            );
 
-                                                {/* REQUESTER */}
+                                        const requesterName =
+                                            getRequesterName(
+                                                request
+                                            );
 
-                                                <div className="flex items-start gap-4">
+                                        const status =
+                                            String(
+                                                request.status ||
+                                                'pending'
+                                            ).toLowerCase();
 
-                                                    <div className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                                        const isPending =
+                                            status === 'pending';
 
-                                                        <User
-                                                            size={19}
-                                                            className="text-white"
-                                                        />
+                                        return (
 
-                                                    </div>
+                                            <div
+                                                key={
+                                                    request.request_id
+                                                }
+                                                className="app-panel p-5"
+                                            >
 
-                                                    <div>
+                                                <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5">
 
-                                                        <div className="flex flex-wrap items-center gap-2">
+                                                    <div className="flex items-start gap-4">
 
-                                                            <h2 className="text-base font-semibold text-white">
+                                                        <div className="panel-icon w-11 h-11 flex items-center justify-center shrink-0">
+                                                            <User size={19} />
+                                                        </div>
 
-                                                                {
-                                                                    requesterName
-                                                                }
+                                                        <div>
 
-                                                            </h2>
+                                                            <div className="flex flex-wrap items-center gap-2">
 
-                                                            <span className="px-2 py-0.5 rounded-full bg-blue-400/15 text-blue-200 text-xs font-medium">
+                                                                <h2 className="text-base font-semibold text-[var(--component-text)]">
+                                                                    {
+                                                                        requesterName
+                                                                    }
+                                                                </h2>
 
-                                                                {
-                                                                    requesterRole
-                                                                }
+                                                                <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-medium">
+                                                                    {
+                                                                        requesterRole
+                                                                    }
+                                                                </span>
 
-                                                            </span>
+                                                                <span
+                                                                    className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusStyle(status)}`}
+                                                                >
+                                                                    {status
+                                                                        .charAt(
+                                                                            0
+                                                                        )
+                                                                        .toUpperCase() +
+                                                                        status.slice(
+                                                                            1
+                                                                        )}
+                                                                </span>
 
-                                                            <span
-                                                                className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusStyle(status)}`}
-                                                            >
+                                                            </div>
 
-                                                                {status
-                                                                    .charAt(
-                                                                        0
-                                                                    )
-                                                                    .toUpperCase() +
-                                                                    status.slice(
-                                                                        1
-                                                                    )}
+                                                            {requesterRole ===
+                                                                'Lecturer' &&
+                                                                request.lecturer_email && (
 
-                                                            </span>
+                                                                    <p className="text-xs text-[var(--component-text-muted)] mt-1">
+                                                                        {
+                                                                            request.lecturer_email
+                                                                        }
+                                                                    </p>
+
+                                                                )}
+
+                                                            {requesterRole ===
+                                                                'HOD' &&
+                                                                request.hod_email && (
+
+                                                                    <p className="text-xs text-[var(--component-text-muted)] mt-1">
+                                                                        {
+                                                                            request.hod_email
+                                                                        }
+                                                                    </p>
+
+                                                                )}
 
                                                         </div>
 
-                                                        {requesterRole ===
-                                                            'Lecturer' &&
-                                                            request.lecturer_email && (
+                                                    </div>
 
-                                                                <p className="text-xs text-white/60 mt-1">
+                                                    {isPending && (
 
-                                                                    {
-                                                                        request.lecturer_email
-                                                                    }
+                                                        <div className="flex items-center gap-2">
 
-                                                                </p>
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    processingId ===
+                                                                    request.request_id
+                                                                }
+                                                                onClick={() =>
+                                                                    updateRequestStatus(
+                                                                        request.request_id,
+                                                                        'accepted'
+                                                                    )
+                                                                }
+                                                                className="app-button app-button-primary"
+                                                            >
+                                                                <Check size={16} />
+                                                                Approve
+                                                            </button>
 
-                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    processingId ===
+                                                                    request.request_id
+                                                                }
+                                                                onClick={() =>
+                                                                    updateRequestStatus(
+                                                                        request.request_id,
+                                                                        'rejected'
+                                                                    )
+                                                                }
+                                                                className="app-button app-button-secondary"
+                                                            >
+                                                                <X size={16} />
+                                                                Reject
+                                                            </button>
 
-                                                        {requesterRole ===
-                                                            'HOD' &&
-                                                            request.hod_email && (
+                                                        </div>
 
-                                                                <p className="text-xs text-white/60 mt-1">
+                                                    )}
 
-                                                                    {
-                                                                        request.hod_email
-                                                                    }
+                                                </div>
 
-                                                                </p>
+                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 pt-5 border-t border-[var(--component-border)]">
 
-                                                            )}
+                                                    <div className="flex items-center gap-3">
+
+                                                        <div className="panel-icon">
+                                                            <CalendarDays size={17} />
+                                                        </div>
+
+                                                        <div>
+                                                            <p className="text-xs text-[var(--component-text-muted)]">
+                                                                Preferred Date
+                                                            </p>
+
+                                                            <p className="text-sm text-[var(--component-text)] font-medium mt-0.5">
+                                                                {
+                                                                    formatDate(
+                                                                        request.preferred_date
+                                                                    )
+                                                                }
+                                                            </p>
+                                                        </div>
+
+                                                    </div>
+
+                                                    <div className="flex items-center gap-3">
+
+                                                        <div className="panel-icon">
+                                                            <Clock size={17} />
+                                                        </div>
+
+                                                        <div>
+                                                            <p className="text-xs text-[var(--component-text-muted)]">
+                                                                Preferred Time
+                                                            </p>
+
+                                                            <p className="text-sm text-[var(--component-text)] font-medium mt-0.5">
+                                                                {
+                                                                    formatTime(
+                                                                        request.preferred_time
+                                                                    )
+                                                                }
+                                                            </p>
+                                                        </div>
+
+                                                    </div>
+
+                                                    <div className="flex items-center gap-3">
+
+                                                        <div className="panel-icon">
+                                                            <MessageSquare size={17} />
+                                                        </div>
+
+                                                        <div>
+                                                            <p className="text-xs text-[var(--component-text-muted)]">
+                                                                Request ID
+                                                            </p>
+
+                                                            <p className="text-sm text-[var(--component-text)] font-medium mt-0.5">
+                                                                #
+                                                                {
+                                                                    request.request_id
+                                                                }
+                                                            </p>
+                                                        </div>
 
                                                     </div>
 
                                                 </div>
 
-                                                {/* =================================
-                                                    ACTION BUTTONS
-                                                ================================= */}
+                                                <div className="mt-5">
 
-                                                {isPending && (
+                                                    <p className="text-xs text-[var(--component-text-muted)] mb-1">
+                                                        Purpose
+                                                    </p>
 
-                                                    <div className="flex items-center gap-2">
+                                                    <p className="text-sm text-[var(--component-text)] leading-relaxed">
+                                                        {
+                                                            request.purpose ||
+                                                            'No purpose provided.'
+                                                        }
+                                                    </p>
 
-                                                        {/* ACCEPT */}
+                                                </div>
 
-                                                        <button
-                                                            type="button"
-                                                            disabled={
-                                                                processingId ===
-                                                                request.request_id
+                                                {request.response && (
+
+                                                    <div className="mt-4 p-3 rounded-lg bg-[var(--component-bg)] border border-[var(--component-border)]">
+
+                                                        <p className="text-xs text-[var(--component-text-muted)] mb-1">
+                                                            Response
+                                                        </p>
+
+                                                        <p className="text-sm text-[var(--component-text-secondary)]">
+                                                            {
+                                                                request.response
                                                             }
-                                                            onClick={() =>
-                                                                updateRequestStatus(
-                                                                    request.request_id,
-                                                                    'accepted'
-                                                                )
-                                                            }
-                                                            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-medium transition-colors"
-                                                        >
-
-                                                            <Check
-                                                                size={16}
-                                                            />
-
-                                                            Approve
-
-                                                        </button>
-
-                                                        {/* REJECT */}
-
-                                                        <button
-                                                            type="button"
-                                                            disabled={
-                                                                processingId ===
-                                                                request.request_id
-                                                            }
-                                                            onClick={() =>
-                                                                updateRequestStatus(
-                                                                    request.request_id,
-                                                                    'rejected'
-                                                                )
-                                                            }
-                                                            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-medium transition-colors"
-                                                        >
-
-                                                            <X
-                                                                size={16}
-                                                            />
-
-                                                            Reject
-
-                                                        </button>
+                                                        </p>
 
                                                     </div>
 
@@ -763,166 +756,15 @@ export default function DeanMeetingRequests() {
 
                                             </div>
 
-                                            {/* =================================
-                                                DETAILS
-                                            ================================= */}
+                                        );
 
-                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 pt-5 border-t border-white/15">
+                                    })}
 
-                                                {/* DATE */}
+                                </div>
 
-                                                <div className="flex items-center gap-3">
+                            )}
 
-                                                    <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center">
-
-                                                        <CalendarDays
-                                                            size={17}
-                                                            className="text-white/80"
-                                                        />
-
-                                                    </div>
-
-                                                    <div>
-
-                                                        <p className="text-xs text-white/50">
-                                                            Preferred Date
-                                                        </p>
-
-                                                        <p className="text-sm text-white font-medium mt-0.5">
-
-                                                            {
-                                                                formatDate(
-                                                                    request.preferred_date
-                                                                )
-                                                            }
-
-                                                        </p>
-
-                                                    </div>
-
-                                                </div>
-
-                                                {/* TIME */}
-
-                                                <div className="flex items-center gap-3">
-
-                                                    <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center">
-
-                                                        <Clock
-                                                            size={17}
-                                                            className="text-white/80"
-                                                        />
-
-                                                    </div>
-
-                                                    <div>
-
-                                                        <p className="text-xs text-white/50">
-                                                            Preferred Time
-                                                        </p>
-
-                                                        <p className="text-sm text-white font-medium mt-0.5">
-
-                                                            {
-                                                                formatTime(
-                                                                    request.preferred_time
-                                                                )
-                                                            }
-
-                                                        </p>
-
-                                                    </div>
-
-                                                </div>
-
-                                                {/* REQUEST ID */}
-
-                                                <div className="flex items-center gap-3">
-
-                                                    <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center">
-
-                                                        <MessageSquare
-                                                            size={17}
-                                                            className="text-white/80"
-                                                        />
-
-                                                    </div>
-
-                                                    <div>
-
-                                                        <p className="text-xs text-white/50">
-                                                            Request ID
-                                                        </p>
-
-                                                        <p className="text-sm text-white font-medium mt-0.5">
-
-                                                            #
-                                                            {
-                                                                request.request_id
-                                                            }
-
-                                                        </p>
-
-                                                    </div>
-
-                                                </div>
-
-                                            </div>
-
-                                            {/* =================================
-                                                PURPOSE
-                                            ================================= */}
-
-                                            <div className="mt-5">
-
-                                                <p className="text-xs text-white/50 mb-1">
-                                                    Purpose
-                                                </p>
-
-                                                <p className="text-sm text-white/90 leading-relaxed">
-
-                                                    {
-                                                        request.purpose ||
-                                                        'No purpose provided.'
-                                                    }
-
-                                                </p>
-
-                                            </div>
-
-                                            {/* =================================
-                                                RESPONSE
-                                            ================================= */}
-
-                                            {request.response && (
-
-                                                <div className="mt-4 p-3 rounded-lg bg-white/5 border border-white/10">
-
-                                                    <p className="text-xs text-white/50 mb-1">
-                                                        Response
-                                                    </p>
-
-                                                    <p className="text-sm text-white/80">
-
-                                                        {
-                                                            request.response
-                                                        }
-
-                                                    </p>
-
-                                                </div>
-
-                                            )}
-
-                                        </div>
-
-                                    );
-
-                                })}
-
-                            </div>
-
-                        )}
+                    </div>
 
                 </main>
 

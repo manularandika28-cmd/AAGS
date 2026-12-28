@@ -3,20 +3,21 @@ import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 
 import {
-  LayoutGrid,
-  Users,
-  SlidersHorizontal,
-  FileText,
-  Settings,
-  LogOut,
-  GraduationCap,
-  CalendarDays,
-  BriefcaseMedical,
-  Stethoscope,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
+    LayoutGrid,
+    Users,
+    SlidersHorizontal,
+    FileText,
+    Settings,
+    LogOut,
+    GraduationCap,
+    CalendarDays,
+    BriefcaseMedical,
+    Stethoscope,
+    BookOpen,
+    ChevronLeft,
+    ChevronRight,
+    Clock,
+    Bug,
 } from 'lucide-react';
 
 import logo from '../Assets/logo.svg';
@@ -117,6 +118,14 @@ const Sidenavbar = () => {
       path: '/admin/audit-logs',
       roles: ['Admin'],
     },
+
+    {
+    name: 'BUGS & REPORTS',
+    icon: Bug,
+    path: '/admin/bugs-reports',
+    roles: ['Admin'],
+    },
+
     {
       name: 'SYSTEM CONFIGURATION',
       icon: Settings,
@@ -127,6 +136,12 @@ const Sidenavbar = () => {
       name: 'MEETING REQUESTS',
       icon: BookOpen,
       path: '/dean/meetings',
+      roles: ['Dean'],
+    },
+    {
+      name: 'MEDICAL CONSULTATIONS',
+      icon: Stethoscope,
+      path: '/dean/medical-consultations',
       roles: ['Dean'],
     },
     {
