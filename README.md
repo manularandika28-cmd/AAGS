@@ -53,3 +53,7 @@ The attendance UI deliberately treats the fingerprint device as an external even
 - The SRS requires PDF/JPEG/PNG medical files up to 5 MB; the upload UI reflects that constraint. The sample backend currently returns a demo response; wire `multer` + encrypted object/file storage before production.
 - The proposal specifies JWT, HTTPS/TLS and RBAC. JWT and RBAC middleware are implemented; HTTPS should be terminated by the production server/reverse proxy.
 - Attendance threshold defaults to 75% as required by the SRS and proposal.
+
+
+npm install node-cron --prefix server
+npm install googleapis --prefix server
