@@ -1,3 +1,6 @@
+import '../../styles/theme.css';
+import '../../styles/components.css';
+import '../../styles/layout.css';
 import React, { useState, useEffect, useMemo } from 'react';
 import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
