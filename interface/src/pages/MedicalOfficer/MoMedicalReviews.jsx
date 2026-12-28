@@ -458,7 +458,13 @@ const MoMedicalReviews = () => {
 
                         {/* SEARCH AND FILTER */}
 
-                        <div className="table-toolbar relative z-20">
+                        <div
+    className="table-toolbar relative"
+    style={{
+        zIndex: statusDropdownOpen ? 100 : 1,
+        overflow: 'visible'
+    }}
+>
 
                             <div className="search-wrapper">
 

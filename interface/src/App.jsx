@@ -40,6 +40,7 @@ import PendingApprovals from './pages/Administrator/PendingApprovals';
 import AuditTrail from './pages/Administrator/AuditTrail';
 import SystemConfiguration from './pages/Administrator/SysConfig';
 import RolesAndPermissions from './pages/Administrator/RoleSettings';
+import BugsAndReports from './pages/Administrator/BugsAndReports';
 
 // Dean
 import DeanDashboard from './pages/Dean/DeanDashboard';
@@ -49,6 +50,9 @@ import DeanMedicalConsultations from './pages/Dean/DeanMedicalConsultations';
 // Medical Officer
 import MoDashboard from './pages/MedicalOfficer/MoDashboard';
 import MoMedicalReviews from "./pages/MedicalOfficer/MoMedicalReviews";
+
+//helps
+import HelpCenter from './pages/Help/HelpCenter';
 
 
 
@@ -228,6 +232,15 @@ function App() {
             />
 
             <Route
+    path="/admin/bugs-reports"
+    element={
+        <ProtectedRoute allowedRoles={['Admin']}>
+            <BugsAndReports />
+        </ProtectedRoute>
+    }
+/>
+
+            <Route
               path="/admin/system-configuration"
               element={
                 <ProtectedRoute allowedRoles={['Admin']}>
@@ -350,6 +363,29 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
+
+            {/* =====================================
+    HELP & SUPPORT
+===================================== */}
+
+<Route
+  path="/help/:section"
+  element={
+    <ProtectedRoute
+      allowedRoles={[
+        'Student',
+        'Lecturer',
+        'HOD',
+        'Dean',
+        'Admin',
+        'Medical Officer'
+      ]}
+    >
+      <HelpCenter />
+    </ProtectedRoute>
+  }
+/>
 
 
             {/* =====================================
