@@ -2,8 +2,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_access_secret_key_123';
-const REFRESH_SECRET = process.env.REFRESH_SECRET || 'your_jwt_refresh_secret_key_123';
+const JWT_SECRET = process.env.JWT_SECRET;
+const REFRESH_SECRET = process.env.REFRESH_SECRET;
 
 // Universal login searching actor tables
 export const login = async (req, res) => {
@@ -102,6 +102,23 @@ switch (requestedRole) {
         break;
     }
 
+
+    case 'Medical Officer': {
+        const result = await pool.query(
+            'SELECT * FROM medical_officers WHERE email = $1',
+            [email]
+        );
+
+        if (result.rows.length > 0) {
+            user = result.rows[0];
+            role = 'Medical Officer';
+            idColumn = 'medical_officer_id';
+        }
+
+        break;
+    }
+
+
     default:
         return res.status(400).json({
             error: 'Invalid login role'
@@ -132,10 +149,15 @@ if (!user) {
         error: `This account is not authorized to log in as ${requestedRole}.`
     });
 }
-// Block pending (unapproved) accounts
-if ((role === 'Student' || role === 'Lecturer') && user.is_active === false) {
+// Block pending or deactivated accounts
+if (
+    ['Student', 'Lecturer', 'Medical Officer'].includes(role) &&
+    user.is_active === false
+) {
     return res.status(403).json({
-        error: 'Your account is pending Admin approval.'
+        error: role === 'Medical Officer'
+            ? 'Your Medical Officer account is deactivated. Contact the Admin.'
+            : 'Your account is pending Admin approval or has been deactivated.'
     });
 }
 
@@ -144,34 +166,10 @@ if ((role === 'Student' || role === 'Lecturer') && user.is_active === false) {
         }
 
         // Verify Password
-        let isMatch = await bcrypt.compare(password, user.password_hash);
-
-        // Fallback for standard demo credentials
-        if (!isMatch) {
-            const validDemoPasswords = [
-                'password123',
-                'Student@123',
-                'Lecturer@123',
-                'Hod@123',
-                'Dean@123',
-                'Admin@123',
-                'password'
-            ];
-            if (validDemoPasswords.includes(password)) {
-                isMatch = true;
-                // Re-hash and update password in DB for future logins
-                try {
-                    const newHash = await bcrypt.hash(password, 10);
-                    const tableName = role === 'Student' ? 'students' :
-                                      role === 'Lecturer' ? 'lecturers' :
-                                      role === 'HOD' ? 'hods' :
-                                      role === 'Dean' ? 'deans' : 'admins';
-                    await pool.query(`UPDATE ${tableName} SET password_hash = $1 WHERE ${idColumn} = $2`, [newHash, user[idColumn]]);
-                } catch (e) {
-                    console.error('Failed to auto-update password hash:', e);
-                }
-            }
-        }
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
 
         if (!isMatch) {
     await pool.query(
@@ -206,7 +204,7 @@ if ((role === 'Student' || role === 'Lecturer') && user.is_active === false) {
             role: role,
         };
 
-        const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '15m' });
+        const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '30m' });
         const refreshToken = jwt.sign(payload, REFRESH_SECRET, { expiresIn: '7d' });
 
         await pool.query(
@@ -265,7 +263,7 @@ export const refreshToken = (req, res) => {
             role: decoded.role,
         };
 
-        const newAccessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '15m' });
+        const newAccessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '30m' });
         return res.status(200).json({ accessToken: newAccessToken, user: payload });
     });
 };

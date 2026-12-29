@@ -10,7 +10,10 @@ import {
     EyeOff,
     ShieldCheck,
     ArrowLeft,
-    CheckCircle2
+    ArrowRight,
+    CheckCircle2,
+    Wrench,
+    Users
 } from 'lucide-react';
 import logo from '../Assets/logo.svg';
 
@@ -73,197 +76,317 @@ const Register = () => {
     };
 
     return (
-        <div className="min-h-screen flex flex-col items-center justify-center p-4">
-            <div className="bg-white border border-slate-200 rounded-xl shadow-md max-w-md w-full p-8 space-y-6 min-h-[600px] flex flex-col justify-center">
+        <div className="min-h-screen bg-transparent flex items-center justify-center p-4 sm:p-6 lg:p-8 relative overflow-hidden">
 
-                <div className="text-center space-y-2">
-                    <div className="w-15 h-15 rounded-full bg-blue-50 flex items-center justify-center text-[#071B38] mx-auto">
-                        <img src={logo} alt="University Logo" className="w-13 h-13" />
+            <div className="w-full max-w-lg min-h-[600px] bg-gradient-to-br from-white/82 via-white/68 to-blue-50/60 backdrop-blur-2xl border border-white/85 rounded-[26px] shadow-[0_20px_70px_rgba(15,35,70,0.18)] p-6 sm:p-8 flex flex-col justify-between relative z-10 gap-6">
+
+                <div className="space-y-5">
+
+                    <div className="flex items-center gap-3.5">
+
+                        <div className="w-12 h-12 rounded-xl bg-white/80 border border-white/90 shadow-sm flex items-center justify-center shrink-0">
+                            <img
+                                src={logo}
+                                alt="University of Colombo Logo"
+                                className="w-9 h-9 object-contain"
+                            />
+                        </div>
+
+                        <div className="min-w-0">
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                                Faculty of Technology • University of Colombo
+                            </p>
+
+                            <h1 className="text-xl font-bold text-[#071B38] mt-0.5">
+                                {step === 'choose-type' && 'Create Account'}
+                                {step === 'form' && 'Your Details'}
+                                {step === 'success' && 'Registration Submitted'}
+                            </h1>
+                        </div>
+
                     </div>
 
-                    <h2 className="text-2xl font-bold text-[#071B38]">
-                        {step === 'choose-type' && 'Create Account'}
-                        {step === 'form' && 'Your Details'}
-                        {step === 'success' && 'Registration Submitted'}
-                    </h2>
+                    {step !== 'choose-type' && step !== 'success' && (
+                        <div className="flex items-center justify-between border-b border-slate-900/10 pb-3">
 
-                    <p className="text-xs text-slate-500">
-                        Faculty of Technology, University of Colombo
-                    </p>
-                </div>
+                            <button
+                                type="button"
+                                onClick={handleBack}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-[#071B38] transition-colors"
+                            >
+                                <ArrowLeft className="w-3.5 h-3.5" />
+                                Back
+                            </button>
 
-                {step !== 'choose-type' && step !== 'success' && (
-                    <button
-                        type="button"
-                        onClick={handleBack}
-                        className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#071B38]"
-                    >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                        Back
-                    </button>
-                )}
+                            {role && (
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#071B38] bg-white/70 border border-white/85 px-2.5 py-1 rounded-full">
+                                    {role === 'Student' ? (
+                                        <GraduationCap className="w-3.5 h-3.5 text-[#4169E1]" />
+                                    ) : (
+                                        <ShieldCheck className="w-3.5 h-3.5 text-[#4169E1]" />
+                                    )}
+                                    {role}
+                                </span>
+                            )}
 
-                {error && (
-                    <div className="bg-red-50 border border-red-300 text-red-700 text-xs p-3 rounded-md">
-                        {error}
-                    </div>
-                )}
+                        </div>
+                    )}
 
-                {step === 'choose-type' && (
-                    <div className="grid grid-cols-2 gap-3">
-                        <button
-                            type="button"
-                            onClick={() => handleSelectType('Student')}
-                            className="flex flex-col items-center gap-2 p-5 border border-slate-200 rounded-lg hover:border-[#071B38] hover:bg-slate-50 transition-colors"
+                    {error && (
+                        <div
+                            role="alert"
+                            className="bg-red-50/90 backdrop-blur-md border border-red-200/80 text-red-700 text-xs px-3.5 py-2.5 rounded-lg"
                         >
-                            <GraduationCap className="w-6 h-6 text-[#071B38]" />
-                            <span className="text-xs font-semibold text-slate-800">Student</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => handleSelectType('Lecturer')}
-                            className="flex flex-col items-center gap-2 p-5 border border-slate-200 rounded-lg hover:border-[#071B38] hover:bg-slate-50 transition-colors"
-                        >
-                            <ShieldCheck className="w-6 h-6 text-[#071B38]" />
-                            <span className="text-xs font-semibold text-slate-800">Lecturer</span>
-                        </button>
-                    </div>
-                )}
-
-                {step === 'form' && (
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Full Name
-                            </label>
-                            <div className="relative flex items-center">
-                                <span className="absolute left-3 text-slate-400">
-                                    <User className="w-4 h-4" />
-                                </span>
-                                <input
-                                    type="text"
-                                    required
-                                    value={fullName}
-                                    onChange={(e) => setFullName(e.target.value)}
-                                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-[#071B38] text-xs text-slate-800"
-                                    placeholder="e.g. Tony Perera"
-                                />
-                            </div>
+                            {error}
                         </div>
+                    )}
 
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Email Address
-                            </label>
-                            <div className="relative flex items-center">
-                                <span className="absolute left-3 text-slate-400">
-                                    <Mail className="w-4 h-4" />
-                                </span>
-                                <input
-                                    type="email"
-                                    required
-                                    value={identifier}
-                                    onChange={(e) => setIdentifier(e.target.value)}
-                                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-[#071B38] text-xs text-slate-800"
-                                    placeholder="e.g. user@tech.cmb.ac.lk"
-                                />
-                            </div>
-                        </div>
+                    {step === 'choose-type' && (
+                        <div className="space-y-4">
 
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Password
-                            </label>
-                            <div className="relative flex items-center">
-                                <span className="absolute left-3 text-slate-400">
-                                    <Lock className="w-4 h-4" />
-                                </span>
-                                <input
-                                    type={showPassword ? 'text' : 'password'}
-                                    required
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full pl-9 pr-10 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-[#071B38] text-xs text-slate-800"
-                                    placeholder="At least 8 characters"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 text-slate-400 hover:text-slate-600 focus:outline-none"
-                                >
-                                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                </button>
-                            </div>
-                        </div>
+                            <div>
+                                <p className="text-sm font-semibold text-[#071B38]">
+                                    Choose your account role
+                                </p>
 
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Confirm Password
-                            </label>
-                            <div className="relative flex items-center">
-                                <span className="absolute left-3 text-slate-400">
-                                    <Lock className="w-4 h-4" />
-                                </span>
-                                <input
-                                    type={showPassword ? 'text' : 'password'}
-                                    required
-                                    value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
-                                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-[#071B38] text-xs text-slate-800"
-                                    placeholder="••••••••"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="bg-[#EFF6FF] border border-[#DBEAFE] rounded-lg p-3 flex gap-2.5 items-start">
-                            <ShieldCheck className="w-4 h-4 text-[#1E40AF] mt-0.5 flex-shrink-0" />
-                            <div className="space-y-0.5">
-                                <p className="text-xs font-semibold text-[#1E3A8A]">Approval Required</p>
-                                <p className="text-[11px] text-[#3B82F6] leading-relaxed">
-                                    Your account will be reviewed by an Administrator before you can sign in.
+                                <p className="text-xs text-slate-600 leading-relaxed mt-1">
+                                    Select whether you are registering as a student or academic staff member.
                                 </p>
                             </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                                <button
+                                    type="button"
+                                    onClick={() => handleSelectType('Student')}
+                                    className="group flex flex-col items-start gap-2.5 p-4 bg-white/65 hover:bg-white/88 backdrop-blur-xl border border-white/80 hover:border-[#4169E1]/60 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 text-left"
+                                >
+                                    <div className="w-10 h-10 rounded-xl bg-white/80 border border-white/90 text-[#071B38] flex items-center justify-center group-hover:bg-[#071B38] group-hover:text-white transition-colors duration-300">
+                                        <GraduationCap className="w-5 h-5" />
+                                    </div>
+
+                                    <div>
+                                        <span className="block text-sm font-bold text-slate-900">
+                                            Student
+                                        </span>
+
+                                        <span className="block text-[11px] text-slate-600 mt-1 leading-relaxed">
+                                            Access attendance, medical requests and academic services
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#4169E1] pt-0.5">
+                                        Continue
+                                        <ArrowRight
+                                            size={13}
+                                            className="transition-transform group-hover:translate-x-1"
+                                        />
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => handleSelectType('Lecturer')}
+                                    className="group flex flex-col items-start gap-2.5 p-4 bg-white/65 hover:bg-white/88 backdrop-blur-xl border border-white/80 hover:border-[#4169E1]/60 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 text-left"
+                                >
+                                    <div className="w-10 h-10 rounded-xl bg-white/80 border border-white/90 text-[#071B38] flex items-center justify-center group-hover:bg-[#071B38] group-hover:text-white transition-colors duration-300">
+                                        <ShieldCheck className="w-5 h-5" />
+                                    </div>
+
+                                    <div>
+                                        <span className="block text-sm font-bold text-slate-900">
+                                            Lecturer
+                                        </span>
+
+                                        <span className="block text-[11px] text-slate-600 mt-1 leading-relaxed">
+                                            Manage courses, student requests and academic duties
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#4169E1] pt-0.5">
+                                        Continue
+                                        <ArrowRight
+                                            size={13}
+                                            className="transition-transform group-hover:translate-x-1"
+                                        />
+                                    </div>
+                                </button>
+
+                            </div>
+
+                            <div className="rounded-xl border border-white/85 bg-white/60 backdrop-blur-xl px-4 py-3 shadow-sm">
+                                <div className="flex items-center gap-2.5">
+                                    <Users size={15} className="text-[#4169E1] shrink-0" />
+                                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                                        New accounts require <span className="font-semibold text-[#071B38]">Administrator approval</span> before sign-in access is enabled.
+                                    </p>
+                                </div>
+                            </div>
+
                         </div>
+                    )}
 
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="w-full bg-[#071B38] hover:bg-[#0c2b59] text-white font-semibold py-2.5 rounded-md transition-colors shadow-sm disabled:opacity-50 text-xs flex items-center justify-center gap-2"
-                        >
-                            <span>{isSubmitting ? 'Submitting...' : 'Submit Registration'}</span>
-                            {!isSubmitting && <span>→</span>}
-                        </button>
-                    </form>
-                )}
+                    {step === 'form' && (
+                        <form onSubmit={handleSubmit} className="space-y-4">
 
-                {step === 'success' && (
-                    <div className="text-center space-y-4">
-                        <CheckCircle2 className="w-12 h-12 text-green-600 mx-auto" />
-                        <p className="text-sm text-slate-700">
-                            Your account has been created and is <span className="font-semibold">pending Admin approval</span>.
-                            You'll be able to sign in once it's approved.
-                        </p>
-                        <Link
-                            to="/Login"
-                            className="inline-block w-full bg-[#071B38] hover:bg-[#0c2b59] text-white font-semibold py-2.5 rounded-md text-xs"
-                        >
-                            Back to Sign In
-                        </Link>
-                    </div>
-                )}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Full Name
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span className="absolute left-3 text-slate-500">
+                                        <User className="w-4 h-4" />
+                                    </span>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={fullName}
+                                        onChange={(e) => setFullName(e.target.value)}
+                                        className="w-full pl-9 pr-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
+                                        placeholder="e.g. Tony Perera"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Email Address
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span className="absolute left-3 text-slate-500">
+                                        <Mail className="w-4 h-4" />
+                                    </span>
+                                    <input
+                                        type="email"
+                                        required
+                                        value={identifier}
+                                        onChange={(e) => setIdentifier(e.target.value)}
+                                        className="w-full pl-9 pr-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
+                                        placeholder="e.g. user@tech.cmb.ac.lk"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Password
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span className="absolute left-3 text-slate-500">
+                                        <Lock className="w-4 h-4" />
+                                    </span>
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        required
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        className="w-full pl-9 pr-10 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
+                                        placeholder="At least 8 characters"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                        className="absolute right-3 text-slate-500 hover:text-slate-700 focus:outline-none"
+                                    >
+                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Confirm Password
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span className="absolute left-3 text-slate-500">
+                                        <Lock className="w-4 h-4" />
+                                    </span>
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        required
+                                        value={confirmPassword}
+                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                        className="w-full pl-9 pr-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
+                                        placeholder="••••••••"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="bg-white/60 backdrop-blur-md border border-white/80 rounded-xl p-3 flex gap-2.5 items-start">
+                                <ShieldCheck className="w-4 h-4 text-[#071B38] mt-0.5 shrink-0" />
+                                <div className="space-y-0.5">
+                                    <p className="text-xs font-semibold text-[#071B38]">Approval Required</p>
+                                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                                        Your account will be reviewed by an Administrator before you can sign in.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <button
+                                type="submit"
+                                disabled={isSubmitting}
+                                className="group w-full bg-[#071B38] hover:bg-[#0c2b59] text-white font-semibold py-3 rounded-xl transition-all duration-300 shadow-md shadow-[#071B38]/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed text-xs flex items-center justify-center gap-2"
+                            >
+                                <span>{isSubmitting ? 'Submitting...' : 'Submit Registration'}</span>
+                                {!isSubmitting && (
+                                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                                )}
+                            </button>
+                        </form>
+                    )}
+
+                    {step === 'success' && (
+                        <div className="bg-white/65 backdrop-blur-xl border border-white/85 rounded-2xl p-6 text-center space-y-4 shadow-sm">
+                            <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
+                            <div className="space-y-1.5">
+                                <p className="text-sm font-bold text-[#071B38]">
+                                    Account Request Received
+                                </p>
+                                <p className="text-xs text-slate-600 leading-relaxed">
+                                    Your account has been created and is <span className="font-semibold text-[#071B38]">pending Admin approval</span>.
+                                    You&apos;ll be able to sign in once it&apos;s approved.
+                                </p>
+                            </div>
+                            <Link
+                                to="/Login"
+                                className="inline-flex items-center justify-center gap-2 w-full bg-[#071B38] hover:bg-[#0c2b59] text-white font-semibold py-3 rounded-xl text-xs transition-all shadow-md shadow-[#071B38]/15"
+                            >
+                                <span>Back to Sign In</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                            </Link>
+                        </div>
+                    )}
+
+                </div>
 
                 {step !== 'success' && (
-                    <div className="border-t border-slate-100 pt-4 text-center space-y-1">
-                        <p className="text-xs text-slate-500">
-                            Already have an account?{' '}
-                            <Link to="/Login" className="font-semibold text-[#071B38] hover:underline">
-                                Sign In
-                            </Link>
+                    <div className="border-t border-slate-900/10 pt-3.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <p className="text-slate-600">
+                                Already have an account?{' '}
+                                <Link to="/Login" className="font-semibold text-[#071B38] hover:text-[#4169E1] hover:underline">
+                                    Sign In
+                                </Link>
+                            </p>
+
+                            <a
+                                href="mailto:ithelpdesk@tech.cmb.ac.lk"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#071B38] hover:text-[#4169E1] hover:underline"
+                            >
+                                <Wrench className="w-3.5 h-3.5" />
+                                IT Helpdesk
+                            </a>
+                        </div>
+
+                        <p className="text-[11px] text-slate-500">
+                            © {new Date().getFullYear()} University of Colombo
                         </p>
                     </div>
                 )}
+
             </div>
+
         </div>
     );
 };

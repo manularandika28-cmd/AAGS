@@ -1,0 +1,407 @@
+
+/* =========================================
+   BUGS & REPORTS
+========================================= */
+
+.bugs-reports-panel {
+    min-width: 0;
+}
+
+.bugs-filter {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 170px;
+    padding: 0 12px;
+    border: 1px solid var(--component-border);
+    border-radius: 9px;
+    background: var(--component-bg);
+    color: var(--component-text-secondary);
+}
+
+.bugs-filter select {
+    width: 100%;
+    min-height: 40px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--component-text);
+    font-size: 13px;
+    cursor: pointer;
+    appearance: none;
+}
+
+.bugs-filter option,
+.bugs-form-field select option {
+    background: var(--component-bg);
+    color: var(--component-text);
+}
+
+.bugs-ticket-list {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    padding: 4px 0;
+}
+
+.bugs-ticket-card {
+    overflow: hidden;
+    border: 1px solid var(--component-border);
+    border-radius: 12px;
+    background: var(--component-bg);
+    transition: border-color 0.2s ease;
+}
+
+.bugs-ticket-card:hover {
+    border-color: var(--component-text-muted);
+}
+
+.bugs-ticket-expanded {
+    border-color: var(--component-border);
+}
+
+.bugs-ticket-main {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 20px;
+}
+
+.bugs-ticket-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.bugs-ticket-topline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 11px;
+}
+
+.bugs-ticket-id {
+    color: var(--component-text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ticket-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.ticket-status-open {
+    color: #b7791f;
+    background: rgba(217, 148, 39, 0.12);
+}
+
+.ticket-status-review {
+    color: #6478d3;
+    background: rgba(99, 117, 211, 0.12);
+}
+
+.ticket-status-resolved {
+    color: #16845a;
+    background: rgba(22, 163, 105, 0.12);
+}
+
+.ticket-status-closed {
+    color: var(--component-text-secondary);
+    background: var(--component-hover);
+}
+
+.bugs-ticket-category {
+    padding: 5px 9px;
+    border: 1px solid var(--component-border);
+    border-radius: 20px;
+    color: var(--component-text-secondary);
+    font-size: 11px;
+    font-weight: 550;
+}
+
+.bugs-ticket-title {
+    margin: 0 0 7px;
+    color: var(--component-text);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.bugs-ticket-description {
+    display: -webkit-box;
+    max-width: 850px;
+    margin: 0;
+    overflow: hidden;
+    color: var(--component-text-secondary);
+    font-size: 13px;
+    line-height: 1.65;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.bugs-ticket-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 15px;
+}
+
+.bugs-ticket-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--component-text-muted);
+    font-size: 11px;
+}
+
+.bugs-ticket-expand {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border: 1px solid var(--component-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--component-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.bugs-ticket-expand:hover {
+    background: var(--component-hover);
+    color: var(--component-text);
+}
+
+/* Expanded details */
+
+.bugs-ticket-management {
+    padding: 20px;
+    border-top: 1px solid var(--component-border);
+    background: var(--component-hover);
+}
+
+.bugs-ticket-details-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.bugs-detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.bugs-detail-label {
+    color: var(--component-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.bugs-detail-value {
+    color: var(--component-text);
+    font-size: 13px;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+}
+
+.bugs-full-description,
+.bugs-existing-response {
+    padding: 16px;
+    margin-bottom: 15px;
+    border: 1px solid var(--component-border);
+    border-radius: 10px;
+    background: var(--component-bg);
+}
+
+.bugs-full-description h4,
+.bugs-existing-response h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 11px;
+    color: var(--component-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.bugs-full-description h4 svg,
+.bugs-existing-response h4 svg {
+    color: var(--component-text-secondary);
+}
+
+.bugs-full-description p,
+.bugs-existing-response p {
+    margin: 0;
+    color: var(--component-text-secondary);
+    font-size: 13px;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.bugs-management-form {
+    padding: 18px;
+    border: 1px solid var(--component-border);
+    border-radius: 10px;
+    background: var(--component-bg);
+}
+
+.bugs-form-heading {
+    margin-bottom: 17px;
+}
+
+.bugs-form-heading h4 {
+    margin: 0;
+    color: var(--component-text);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.bugs-form-heading p {
+    margin: 5px 0 0;
+    color: var(--component-text-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.bugs-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+    margin-bottom: 16px;
+}
+
+.bugs-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.bugs-form-field label {
+    color: var(--component-text);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.bugs-form-field select,
+.bugs-form-field textarea {
+    width: 100%;
+    border: 1px solid var(--component-border);
+    border-radius: 8px;
+    outline: none;
+    background: var(--component-bg);
+    color: var(--component-text);
+    font-family: inherit;
+    font-size: 13px;
+    transition: border-color 0.2s ease;
+}
+
+.bugs-form-field select {
+    min-height: 42px;
+    padding: 0 12px;
+}
+
+.bugs-form-field textarea {
+    min-height: 105px;
+    padding: 12px;
+    resize: vertical;
+    line-height: 1.65;
+}
+
+.bugs-form-field select:focus,
+.bugs-form-field textarea:focus {
+    border-color: #3b82f6;
+}
+
+.bugs-form-field textarea::placeholder {
+    color: var(--component-text-muted);
+}
+
+.bugs-field-hint {
+    color: var(--component-text-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.bugs-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--component-border);
+}
+
+.bugs-form-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+@media (max-width: 900px) {
+    .bugs-ticket-details-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .bugs-ticket-main {
+        flex-direction: column;
+        gap: 15px;
+        padding: 15px;
+    }
+
+    .bugs-ticket-expand {
+        align-self: flex-start;
+    }
+
+    .bugs-ticket-meta {
+        flex-direction: column;
+        gap: 9px;
+    }
+
+    .bugs-ticket-management {
+        padding: 14px;
+    }
+
+    .bugs-ticket-details-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .bugs-management-form {
+        padding: 14px;
+    }
+
+    .bugs-form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .bugs-form-actions button {
+        width: 100%;
+    }
+
+    .bugs-filter {
+        width: 100%;
+    }
+}
