@@ -1,16 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import {
-    Users,
-    UserCheck,
-    ClipboardX,
-    Stethoscope,
-    Download,
-    ArrowRight,
-    Building2,
-    CalendarDays,
-    RefreshCw,
-    Activity
-} from 'lucide-react';
+
+import * as XLSX from 'xlsx';
+import { Users, UserCheck, ClipboardX, Download, TrendingUp, Bell, X } from 'lucide-react';
 
 import Sidenavbar from '../../components/Sidenavbar';
 import Topnavbar from '../../components/Topnavbar';
@@ -33,8 +24,21 @@ const formatPercentage = (value) => {
         return 'No data';
     }
 
-    return `${Number(value).toFixed(2)}%`;
-};
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notification, setNotification] = useState({
+    show: false,
+    message: ''
+  });
+
+  useEffect(() => {
+    if (notification.show) {
+      const timer = setTimeout(() => {
+        setNotification((prev) => ({ ...prev, show: false }));
+      }, 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [notification.show]);
 
 const formatMonth = (month) => {
     if (!month) return '';
@@ -104,17 +108,136 @@ export default function DeanDashboard() {
 
             const storedSession = sessionStorage.getItem('authSession');
 
-            if (!storedSession) {
-                throw new Error('Authentication session not found');
-            }
+        setStats(data);
+        setNotification({
+          show: true,
+          message: 'Dashboard data refreshed successfully!'
+        });
 
             const session = JSON.parse(storedSession);
 
-            const response = await fetch(`${API_BASE}/dashboard-stats`, {
-                headers: {
-                    Authorization: `Bearer ${session.accessToken}`
-                }
-            });
+    fetchDashboardStats();
+  }, []);
+
+  const STATS = [
+    {
+      id: 'enrolled',
+      label: 'Total Enrolled Students',
+      value: loading
+        ? '...'
+        : stats.totalEnrolledStudents.toLocaleString(),
+      icon: Users,
+      iconBg: 'bg-slate-100',
+      iconColor: 'text-[#071B38]',
+      footer: 'Currently enrolled',
+      footerColor: 'text-emerald-600',
+      footerIcon: null,
+    },
+    {
+      id: 'attendance',
+      label: 'Faculty Attendance Avg.',
+      value: loading
+        ? '...'
+        : `${stats.facultyAttendanceAverage}%`,
+      icon: UserCheck,
+      iconBg: 'bg-slate-100',
+      iconColor: 'text-[#071B38]',
+      footer: 'Faculty attendance average',
+      footerColor: 'text-emerald-600',
+      footerIcon: TrendingUp,
+    },
+    {
+      id: 'approvals',
+      label: 'Pending Final Approvals',
+      value: loading
+        ? '...'
+        : stats.pendingFinalApprovals.toLocaleString(),
+      icon: ClipboardX,
+      iconBg: 'bg-red-50',
+      iconColor: 'text-red-500',
+      footer: 'Action required',
+      footerColor: 'text-red-500',
+      footerIcon: null,
+      highlight: stats.pendingFinalApprovals > 0,
+    },
+  ];
+
+  const handleGenerateReport = () => {
+  const reportData = [
+    {
+      'Metric / Description': 'Total Enrolled Students',
+      'Value': stats.totalEnrolledStudents,
+      'Status / Note': 'Currently enrolled'
+    },
+    {
+      'Metric / Description': 'Faculty Attendance Average (%)',
+      'Value': `${stats.facultyAttendanceAverage}%`,
+      'Status / Note': 'Faculty attendance average'
+    },
+    {
+      'Metric / Description': 'Pending Final Approvals',
+      'Value': stats.pendingFinalApprovals,
+      'Status / Note': stats.pendingFinalApprovals > 0 ? 'Action required' : 'Up to date'
+    }
+  ];
+
+  const worksheet = XLSX.utils.json_to_sheet(reportData);
+  worksheet['!cols'] = [{ wch: 35 }, { wch: 20 }, { wch: 30 }];
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Dashboard Stats');
+
+  const currentDate = new Date().toISOString().split('T')[0];
+  XLSX.writeFile(workbook, `Dean_Dashboard_Report_${currentDate}.xlsx`);
+};
+
+  return (
+    <div className="flex min-h-screen relative">
+      {/* Center Notification Toast */}
+      {notification.show && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-[#071B38]/95 text-white backdrop-blur-xl border border-white/20 shadow-2xl px-5 py-3 rounded-2xl transition-all duration-300">
+          <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+            <Bell size={18} />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-white/90">Notification</p>
+            <p className="text-xs text-white/70">{notification.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotification((prev) => ({ ...prev, show: false }))}
+            className="ml-3 text-white/50 hover:text-white transition-colors cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Shared sidebar */}
+      <Sidenavbar activeItem="dashboard" role="Dean" />
+
+      <div className="flex-1 flex flex-col">
+        {/* Shared topbar */}
+        <Topnavbar
+          title="Dean Dashboard - AAGS"
+          searchPlaceholder="Search resources..."
+          userName="Prof. N. Perera"
+          userRole="Dean, FOT"
+        />
+
+        <main className="flex-1 p-8">
+
+          {/* Page header */}
+          <div className="flex items-start justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-bold text-white">
+                Dean's Dashboard
+              </h1>
+
+              <p className="text-sm text-white/70 mt-1">
+                High-level strategic overview for the Faculty of Technology.
+              </p>
+            </div>
 
             const data = await response.json();
 
