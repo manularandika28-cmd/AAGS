@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   BrowserRouter,
   Routes,
@@ -8,14 +8,19 @@ import {
 
 import backgroundVideo from './Assets/BackgroundVideo.mp4';
 import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
+import Register from './pages/Register';
+import SettingsPage from './pages/settings';
+
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 // =========================================
 // AUTH
 // =========================================
-import { AuthProvider } from './context/AuthContext';
-import ProtectedRoute from './components/ProtectedRoute';
+
 
 // =========================================
 // HOD
@@ -41,14 +46,61 @@ import AcademicRecords from './pages/Student/AcademicRecords';
 // =========================================
 import AdminDashboard from './pages/Administrator/AdminDashboard';
 import UserManagement from './pages/Administrator/UserManagement';
+import PendingApprovals from './pages/Administrator/PendingApprovals';
 import AuditTrail from './pages/Administrator/AuditTrail';
 import SystemConfiguration from './pages/Administrator/SysConfig';
 import RolesAndPermissions from './pages/Administrator/RoleSettings';
 
+// Dean
+// =========================================
+import DeanDashboard from './pages/Dean/DeanDashboard';
+import DeanMeetingRequests from './pages/Dean/MeetingRequests';
+
+const API_BASE = 'http://localhost:3000/api';
+
+const ThemePreferenceLoader = () => {
+  const { accessToken } = useAuth();
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('aags_theme');
+    if (['dark', 'light', 'system'].includes(savedTheme)) {
+      document.documentElement.dataset.theme = savedTheme;
+    }
+
+    if (!accessToken) return undefined;
+
+    let isCurrent = true;
+    const loadThemePreference = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/settings/profile`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to load theme preference');
+        }
+
+        const theme = data.preferences?.theme;
+        if (isCurrent && ['dark', 'light', 'system'].includes(theme)) {
+          document.documentElement.dataset.theme = theme;
+          localStorage.setItem('aags_theme', theme);
+        }
+      } catch (error) {
+        console.error('Theme preference load error:', error);
+      }
+    };
+
+    loadThemePreference();
+    return () => { isCurrent = false; };
+  }, [accessToken]);
+
+  return null;
+};
+
 // =========================================
 // Login
 // =========================================
-import Login from './pages/Login';
 
 
 function App() {
@@ -56,6 +108,7 @@ function App() {
     <AuthProvider>
 
       <BrowserRouter>
+        <ThemePreferenceLoader />
 
         {/* =========================================
             GLOBAL BACKGROUND VIDEO
@@ -63,20 +116,20 @@ function App() {
         <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
 
           <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="w-full h-full object-cover"
-          >
-            <source
-              src={backgroundVideo}
-              type="video/mp4"
-            />
-          </video>
+  autoPlay
+  loop
+  muted
+  playsInline
+  className="app-background-video w-full h-full object-cover blur-md"
+>
+  <source
+    src={backgroundVideo}
+    type="video/mp4"
+  />
+</video>
 
           {/* Video Overlay */}
-          <div className="absolute inset-0 bg-white/10" />
+          <div className="app-background-overlay absolute inset-0 bg-black/40" />
 
         </div>
 
@@ -101,7 +154,7 @@ function App() {
                 />
               }
             />
-
+          <Route path="/Register" element={<Register />} />
 
             {/* =========================================
                 LOGIN
@@ -111,6 +164,12 @@ function App() {
               path="/Login"
               element={<Login />}
             />
+
+            {/* =========================================
+                fogot pw/reset pw
+            ========================================= */}
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
 
             {/* =========================================
@@ -200,6 +259,15 @@ function App() {
             />
 
             <Route
+            path="/admin/pending-approvals"
+            element={
+              <ProtectedRoute allowedRoles={['Admin']}>
+                <PendingApprovals />
+              </ProtectedRoute>
+            }
+          />
+
+            <Route
               path="/admin/users"
               element={
                 <ProtectedRoute allowedRoles={['Admin']}>
@@ -236,54 +304,83 @@ function App() {
             />
 
 
-            {/* =========================================
-                DEAN
-                Currently no page imported
+           
+
+             {/* =========================================
+                DEAN ROUTES
             ========================================= */}
 
             <Route
               path="/dean/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['Dean']}>
-                  <div className="min-h-screen flex items-center justify-center">
-                    <div className="bg-white rounded-xl p-8 shadow-lg">
-                      <h1 className="text-xl font-bold text-[#071B38]">
-                        Dean Dashboard
-                      </h1>
+                  <DeanDashboard />
+                </ProtectedRoute>
+              }
+            />
 
-                      <p className="text-sm text-slate-500 mt-2">
-                        Dean dashboard is not implemented yet.
-                      </p>
-                    </div>
-                  </div>
+            <Route
+              path="/dean/meetings"
+              element={
+                <ProtectedRoute allowedRoles={['Dean']}>
+                  <DeanMeetingRequests />
                 </ProtectedRoute>
               }
             />
 
 
+
             {/* =========================================
                 LECTURER
-                Currently no page imported
             ========================================= */}
 
             <Route
               path="/lecturer/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['Lecturer']}>
-                  <div className="min-h-screen flex items-center justify-center">
-                    <div className="bg-white rounded-xl p-8 shadow-lg">
-                      <h1 className="text-xl font-bold text-[#071B38]">
-                        Lecturer Dashboard
-                      </h1>
-
-                      <p className="text-sm text-slate-500 mt-2">
-                        Lecturer dashboard is not implemented yet.
-                      </p>
-                    </div>
-                  </div>
+                  <LecturerDashboard />
                 </ProtectedRoute>
               }
             />
+
+            <Route
+              path="/lecturer/attendance"
+              element={
+                <ProtectedRoute allowedRoles={['Lecturer']}>
+                  <AttendanceManager />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/lecturer/meetings"
+              element={
+                <ProtectedRoute allowedRoles={['Lecturer']}>
+                  <MeetingManagement />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* =========================================
+    SETTINGS
+========================================= */}
+
+<Route
+  path="/settings"
+  element={
+    <ProtectedRoute
+      allowedRoles={[
+        'Student',
+        'Lecturer',
+        'HOD',
+        'Dean',
+        'Admin'
+      ]}
+    >
+      <SettingsPage />
+    </ProtectedRoute>
+  }
+/>
 
 
             {/* =========================================

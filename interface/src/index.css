@@ -4,9 +4,7 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", sans-serif;
 
-  /* ============================================
-     Typography
-     ============================================ */
+  /* Typography */
   --text-h1: 32px;
   --text-h1--line-height: 1.25;
   --text-h2: 24px;
@@ -19,9 +17,7 @@
   --text-body: 12px;
   --text-caption: 10px;
 
-  /* ============================================
-     Brand — Navy (from #233D4D)
-     ============================================ */
+  /* Brand — Navy */
   --color-brand-navy-50: #F1F6F9;
   --color-brand-navy-100: #DFEAF1;
   --color-brand-navy-200: #C0D5E2;
@@ -31,37 +27,26 @@
   --color-brand-navy-600: #39647E;
   --color-brand-navy-700: #2E5166;
   --color-brand-navy-800: #233D4D;
-  /* palette base */
   --color-brand-navy-900: #182A35;
 
-  /* ============================================
-     Brand — Orange (from #FE7F2D)
-     ============================================ */
+  /* Brand — Orange */
   --color-brand-orange-50: #FFF3EB;
   --color-brand-orange-100: #FFE3D1;
   --color-brand-orange-200: #FFC49F;
   --color-brand-orange-300: #FEA56C;
   --color-brand-orange-400: #FE934D;
   --color-brand-orange-500: #FE7F2D;
-  /* palette base */
   --color-brand-orange-600: #F46001;
   --color-brand-orange-700: #C14C01;
   --color-brand-orange-800: #933A01;
   --color-brand-orange-900: #6B2A01;
 
-  /* ============================================
-     Brand — Black
-     ============================================ */
   --color-brand-black: #000000;
-  /* palette base */
 
-  /* ============================================
-     Neutral / Grey (palette base #EAECF0 = neutral-200)
-     ============================================ */
+  /* Neutral / Grey */
   --color-neutral-50: #F9FAFB;
   --color-neutral-100: #F2F4F7;
   --color-neutral-200: #EAECF0;
-  /* palette base */
   --color-neutral-300: #D0D5DD;
   --color-neutral-400: #98A2B3;
   --color-neutral-500: #667085;
@@ -70,9 +55,7 @@
   --color-neutral-800: #1D2939;
   --color-neutral-900: #101828;
 
-  /* ============================================
-     Semantic status colors (attendance / approval states)
-     ============================================ */
+  /* Semantic status colors */
   --color-success-50: #ECFDF3;
   --color-success-500: #12B76A;
   --color-success-700: #027A48;
@@ -89,36 +72,7 @@
   --color-info-500: #4980A1;
   --color-info-700: #2E5166;
 
-  /* ============================================
-     Surfaces
-     ============================================ */
-  --color-surface-background: #F9FAFB;
-  --color-surface-card: #FFFFFF;
-  --color-surface-subtle: #EAECF0;
-  --color-surface-sidebar: #000000;
-  --color-surface-header: #233D4D;
-  --color-surface-overlay: rgba(0, 0, 0, 0.5);
-
-  /* ============================================
-     Borders
-     ============================================ */
-  --color-border-default: #D0D5DD;
-  --color-border-subtle: #EAECF0;
-  --color-border-strong: #233D4D;
-
-  /* ============================================
-     Text
-     ============================================ */
-  --color-text-primary: #000000;
-  --color-text-secondary: #2E5166;
-  --color-text-muted: #667085;
-  --color-text-inverse: #FFFFFF;
-  --color-text-link: #F46001;
-  --color-text-accent: #FE7F2D;
-
-  /* ============================================
-     Radius & Shadow
-     ============================================ */
+  /* Radius & Shadow */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
@@ -127,4 +81,230 @@
   --shadow-sm: 0 1px 2px rgba(23, 41, 53, 0.08);
   --shadow-md: 0 4px 12px rgba(23, 41, 53, 0.12);
   --shadow-lg: 0 12px 32px rgba(23, 41, 53, 0.18);
+}
+
+/* Non-theme tokens (things NOT meant to generate utility classes) stay in :root */
+:root {
+  --color-surface-background: #F9FAFB;
+  --color-surface-card: #FFFFFF;
+  --color-surface-subtle: #EAECF0;
+  --color-surface-sidebar: #000000;
+  --color-surface-header: #233D4D;
+  --color-surface-overlay: rgba(0, 0, 0, 0.5);
+
+  --color-border-default: #D0D5DD;
+  --color-border-subtle: #EAECF0;
+  --color-border-strong: #233D4D;
+
+  --color-text-primary: #000000;
+  --color-text-secondary: #2E5166;
+  --color-text-muted: #667085;
+  --color-text-inverse: #FFFFFF;
+  --color-text-link: #F46001;
+  --color-text-accent: #FE7F2D;
+}
+
+.dashboard-cards > div {
+  transition: transform 0.25s ease;
+}
+
+.dashboard-cards > div:hover {
+  transform: scale(1.03);
+}
+
+.rounded-2xl {
+  transition: transform 0.25s ease;
+}
+
+.rounded-2xl:hover {
+  transform: scale(1.015);
+}
+
+.rounded-xl {
+  transition: transform 0.2s ease;
+}
+
+.rounded-xl:hover {
+  transform: scale(1.02);
+}
+
+.attendance-overview-section {
+  animation: none !important;
+  transition: transform 0.2s ease !important;
+}
+
+.attendance-overview-section:hover {
+  transform: scale(1.005) !important;
+}
+
+:root[data-theme="light"] body:has(.hod-workspace-page) {
+  background-color: #eaf1f8;
+}
+
+:root[data-theme="light"] body:has(.hod-workspace-page) .app-background-video {
+  opacity: 0;
+}
+
+:root[data-theme="light"] body:has(.hod-workspace-page) .app-background-overlay {
+  display: none;
+}
+
+:root[data-theme="light"] .hod-workspace-page {
+  background-color: #eaf1f8;
+  background-image: radial-gradient(#cbd5e1 0.8px, transparent 0.8px);
+  background-size: 18px 18px;
+}
+
+:root[data-theme="light"] .hod-workspace-page h1 {
+  color: #1d2939;
+}
+
+:root[data-theme="light"] .hod-workspace-page > div > main > div:first-child p {
+  color: #667085;
+}
+
+:root[data-theme="light"] .app-sidebar-panel {
+  background-color: #f0f6fd;
+  border-color: #ffffff;
+  color: #344054;
+  box-shadow: 0 4px 16px rgba(23, 41, 53, 0.08);
+}
+
+:root[data-theme="light"] .app-sidebar-panel > div {
+  border-color: #e2e8f0;
+}
+
+:root[data-theme="light"] .app-sidebar-panel h2,
+:root[data-theme="light"] .app-sidebar-panel p {
+  color: #344054;
+}
+
+:root[data-theme="light"] .app-sidebar-panel p.text-white\/60,
+:root[data-theme="light"] .app-sidebar-panel p.text-white\/70 {
+  color: #667085;
+}
+
+:root[data-theme="light"] .app-sidebar-panel nav a:not([aria-current="page"]) {
+  color: #475467;
+}
+
+:root[data-theme="light"] .app-sidebar-panel nav a:not([aria-current="page"]):hover {
+  background-color: #e2eaf3;
+  color: #1d2939;
+}
+
+:root[data-theme="light"] .app-sidebar-panel nav a[aria-current="page"] {
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .app-sidebar-panel button {
+  color: #667085;
+}
+
+:root[data-theme="light"] .app-sidebar-panel button:hover {
+  background-color: #e2eaf3;
+  color: #344054;
+}
+
+:root[data-theme="light"] .app-topbar {
+  background-color: rgba(255, 255, 255, 0.88);
+  border-color: #ffffff;
+  color: #475467;
+  box-shadow: 0 4px 16px rgba(23, 41, 53, 0.08);
+}
+
+:root[data-theme="light"] .app-topbar h1 {
+  color: #1d2939;
+}
+
+:root[data-theme="light"] .app-topbar button {
+  color: #667085;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown {
+  background-color: rgba(255, 255, 255, 0.98) !important;
+  border-color: #d0d5dd !important;
+  color: #344054;
+  box-shadow: 0 12px 32px rgba(23, 41, 53, 0.16);
+  backdrop-filter: blur(20px);
+}
+
+:root[data-theme="light"] .app-topbar-dropdown [class*="border-white/"] {
+  border-color: #e2e8f0 !important;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown [class~="bg-white/10"] {
+  background-color: #f2f4f7 !important;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown [class~="text-white"] {
+  color: #344054 !important;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown [class*="text-white/"] {
+  color: #667085 !important;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown button:hover {
+  background-color: #f2f4f7;
+  color: #1d2939;
+}
+
+:root[data-theme="light"] .app-topbar-dropdown button[class*="text-red-"] {
+  color: #b42318 !important;
+}
+
+:root[data-theme="light"] body:has(.settings-page) .app-background-video {
+  opacity: 0;
+}
+
+:root[data-theme="light"] body:has(.settings-page) .app-background-overlay {
+  display: none;
+}
+
+:root[data-theme="light"] .settings-page {
+  background-color: #eaf1f8 !important;
+  color: #1d2939;
+}
+
+:root[data-theme="light"] .settings-page [class~="bg-white/5"],
+:root[data-theme="light"] .settings-page [class~="bg-white/10"] {
+  background-color: #ffffff !important;
+  backdrop-filter: none;
+}
+
+:root[data-theme="light"] .settings-page [class~="bg-white/15"] {
+  background-color: #eaf1f8 !important;
+}
+
+:root[data-theme="light"] .settings-page [class~="bg-[#071B38]"] {
+  background-color: #ffffff !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="border-white/"] {
+  border-color: #d0d5dd !important;
+}
+
+:root[data-theme="light"] .settings-page [class~="text-white"] {
+  color: #344054 !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="text-white/"] {
+  color: #667085 !important;
+}
+
+:root[data-theme="light"] .settings-page button[class~="text-white"]:not([class*="bg-white"]) {
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="text-red-"] {
+  color: #b42318 !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="text-green-"] {
+  color: #027a48 !important;
+}
+
+:root[data-theme="light"] .settings-page [class*="text-yellow-"] {
+  color: #b54708 !important;
 }
