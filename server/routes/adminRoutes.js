@@ -34,6 +34,7 @@ router.get('/audit-logs', getAuditLogs);
 router.get('/users/role/:roleName', getUsersByRole);
 router.get('/roles/:roleId/permissions', getRolePermissions);
 router.put('/roles/:roleId/permissions', updateRolePermissions);
+
 router.patch(
     '/users/:role/:id/status',
     verifyToken,

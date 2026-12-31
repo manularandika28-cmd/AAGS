@@ -58,6 +58,12 @@ const Topnavbar = () => {
     '/medical-officer/medical-reviews': 'Medical Certificate Reviews',
 
     '/settings': 'Settings',
+
+        '/help/guide': 'User Guide',
+    '/help/faqs': 'Frequently Asked Questions',
+    '/help/contact': 'Contact Support',
+    '/help/report-problem': 'Report a Problem',
+    '/help/about': 'About AAGS',
   };
 
   const pageTitle =
@@ -495,9 +501,14 @@ const Topnavbar = () => {
                   </div>
                 </div>
 
-                <div className="p-2 space-y-1">
+                
+                  {/* USER GUIDE */}
                   <button
                     type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      navigate('/help/guide');
+                    }}
                     className={`
                       w-full flex items-center gap-3 p-3 rounded-xl
                       text-left transition-colors ${rowHover}
@@ -517,8 +528,13 @@ const Topnavbar = () => {
                     <ChevronRight className={`w-4 h-4 ${faintText}`} />
                   </button>
 
+                  {/* FAQ */}
                   <button
                     type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      navigate('/help/faqs');
+                    }}
                     className={`
                       w-full flex items-center gap-3 p-3 rounded-xl
                       text-left transition-colors ${rowHover}
@@ -538,8 +554,13 @@ const Topnavbar = () => {
                     <ChevronRight className={`w-4 h-4 ${faintText}`} />
                   </button>
 
+                  {/* CONTACT SUPPORT */}
                   <button
                     type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      navigate('/help/contact');
+                    }}
                     className={`
                       w-full flex items-center gap-3 p-3 rounded-xl
                       text-left transition-colors ${rowHover}
@@ -559,8 +580,13 @@ const Topnavbar = () => {
                     <ChevronRight className={`w-4 h-4 ${faintText}`} />
                   </button>
 
+                  {/* REPORT A PROBLEM */}
                   <button
                     type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      navigate('/help/report-problem');
+                    }}
                     className={`
                       w-full flex items-center gap-3 p-3 rounded-xl
                       text-left transition-colors ${rowHover}
@@ -580,8 +606,13 @@ const Topnavbar = () => {
                     <ChevronRight className={`w-4 h-4 ${faintText}`} />
                   </button>
 
+                  {/* ABOUT AAGS */}
                   <button
                     type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      navigate('/help/about');
+                    }}
                     className={`
                       w-full flex items-center gap-3 p-3 rounded-xl
                       text-left transition-colors ${rowHover}
@@ -600,7 +631,7 @@ const Topnavbar = () => {
 
                     <ChevronRight className={`w-4 h-4 ${faintText}`} />
                   </button>
-                </div>
+
 
                 <div className={`px-4 py-3 border-t ${dividerColor}`}>
                   <p className={`text-[10px] text-center ${mutedText}`}>

@@ -601,15 +601,15 @@ const Login = () => {
                             </a>
 
                             <div className="space-x-2 text-[11px] text-slate-600">
-                                <a href="#privacy" className="hover:text-[#071B38] hover:underline">
-                                    Privacy
-                                </a>
+                                <Link to="/privacy" className="hover:text-[#071B38] hover:underline">
+                                Privacy
+                                </Link>
 
                                 <span>•</span>
-
-                                <a href="#terms" className="hover:text-[#071B38] hover:underline">
-                                    Terms
-                                </a>
+                           
+                                <Link to="/terms" className="hover:text-[#071B38] hover:underline">
+                                Terms
+                                </Link>
                             </div>
 
                         </div>
