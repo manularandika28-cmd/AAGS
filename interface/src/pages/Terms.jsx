@@ -16,7 +16,11 @@ const Terms = () => (
         <ArrowLeft className="w-4 h-4" /> Back to Login
       </Link>
 
-      <div className="panel p-8 space-y-6">
+      <div className="panel p-8 space-y-6 slide-in-left">
+      <section
+      className="space-y-1.5 slide-in-left-delayed"
+      style={{ animationDelay: '0.1s' }}
+        >
         <div className="flex items-center gap-3 pb-4" style={{ borderBottom: '1px solid var(--component-divider)' }}>
           <div className="stat-card-icon stat-icon-blue"><FileText size={20} /></div>
           <div>
@@ -26,37 +30,62 @@ const Terms = () => (
             </p>
           </div>
         </div>
-
-        <div className="space-y-4 text-sm leading-relaxed" style={{ color: 'var(--component-text-secondary)' }}>
-          <section className="space-y-1">
-            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>1. Authorized Use</h2>
+      </section>
+      
+        <div className="space-y-5 text-sm leading-relaxed" style={{ color: 'var(--component-text-secondary)' }}>
+          <section className="space-y-1.5 slide-in-left-delayed"
+          style={{ animationDelay: '0.1s' }}>
+            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>1. Authorized Users &amp; Role-Based Access</h2>
             <p>
-              This portal is exclusively for authorized students, academic staff, medical officers, and administrators of
-              the Faculty of Technology, University of Colombo.
+              AAGS is exclusively for authorized stakeholders of the Faculty of Technology, University of Colombo. Access
+              is strictly governed by Role-Based Access Control (RBAC) across Student, Lecturer, Head of Department (HOD),
+              Dean, Medical Officer, and System Administrator roles. Role assignments and permissions may only be modified
+              by the System Administrator.
             </p>
           </section>
 
-          <section className="space-y-1">
-            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>2. Account Responsibility</h2>
+          <section className="space-y-1.5 slide-in-left-delayed" style={{ animationDelay: '0.18s' }}>
+            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>2. Account Security &amp; Lockout Policy</h2>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>You are responsible for keeping your login credentials confidential and must not share your account.</li>
+              <li>For security, accounts are automatically locked after <strong>5 consecutive failed login attempts</strong> and require an administrator reset.</li>
+              <li>Inactive sessions expire automatically after <strong>30 minutes</strong>.</li>
+            </ul>
+          </section>
+
+          <section className="space-y-1.5 slide-in-left-delayed" style={{ animationDelay: '0.26s' }}>
+            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>3. Attendance Policies</h2>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Authorized lecturers record session attendance digitally; students are responsible for monitoring their personalized dashboard.</li>
+              <li>Automated alerts are dispatched when attendance drops below the configured threshold (default: 75%, or the applicable course eligibility rule).</li>
+              <li>Lecturers may correct or update attendance entries within a <strong>24-hour window</strong> after the class session.</li>
+            </ul>
+          </section>
+
+          <section className="space-y-1.5 slide-in-left-delayed" style={{ animationDelay: '0.34s' }}>
+            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>4. Medical Certificate Submissions</h2>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Submitted medical certificates must be accurate, authentic, and issued for a valid date range.</li>
+              <li>Accepted file formats are <strong>PDF, JPEG, or PNG</strong> with a maximum file size of <strong>5 MB</strong>.</li>
+              <li>Submissions missing required documents or valid date ranges may be automatically rejected.</li>
+            </ul>
+          </section>
+
+          <section className="space-y-1.5 slide-in-left-delayed" style={{ animationDelay: '0.42s' }}>
+            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>5. Meeting Requests &amp; Scheduling</h2>
             <p>
-              You are responsible for keeping your login credentials confidential. Do not share your account or attempt to
-              access records outside your assigned role.
+              Students must provide a clear purpose, preferred date, and time when requesting appointments with Lecturers,
+              HODs, or the Dean. Requests without a stated purpose or submitted outside office hours may be flagged for
+              review. Confirmed meetings are synced to prevent double-booking.
             </p>
           </section>
 
-          <section className="space-y-1">
-            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>3. Submission Integrity</h2>
+          <section className="space-y-1.5 slide-in-left-delayed" style={{ animationDelay: '0.50s' }}>
+            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>6. Audit Trails &amp; Misuse</h2>
             <p>
-              All medical certificates, attendance records, and meeting requests submitted through AAGS must be accurate and
-              authentic. Submitting forged or misleading documents violates university regulations.
-            </p>
-          </section>
-
-          <section className="space-y-1">
-            <h2 className="font-bold text-base" style={{ color: 'var(--component-text)' }}>4. Audit Logging</h2>
-            <p>
-              Key actions performed inside the system may be recorded in the administrative audit trail for security and
-              academic governance purposes.
+              Unauthorized access attempts, permission conflicts, and sensitive data modifications are logged in the
+              administrative audit trail and escalated to the System Administrator. Submitting forged documents or
+              attempting to bypass role permissions violates university regulations.
             </p>
           </section>
         </div>
