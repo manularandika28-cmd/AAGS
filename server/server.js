@@ -51,7 +51,7 @@ pool.connect((err, client, release) => {
   if (err) {
     console.error('Error connecting to PostgreSQL:', err.stack);
   } else {
-    console.log('Successfully connected to PostgreSQL!');
+    console.log('Successfully connected to Supabase!');
   }
   if (client) release();
 });
