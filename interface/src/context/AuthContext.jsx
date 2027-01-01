@@ -1,4 +1,3 @@
-
 import React, {
     createContext,
     useContext,
@@ -21,7 +20,7 @@ const AuthProvider = ({ children }) => {
     |--------------------------------------------------------------------------
     */
     useEffect(() => {
-        const storedSession = sessionStorage.getItem('authSession');
+        const storedSession = localStorage.getItem('authSession');
 
         if (!storedSession) {
             setLoading(false);
@@ -35,11 +34,11 @@ const AuthProvider = ({ children }) => {
                 setUser(session.user);
                 setAccessToken(session.accessToken);
             } else {
-                sessionStorage.removeItem('authSession');
+                localStorage.removeItem('authSession');
             }
         } catch (error) {
             console.error('Invalid session:', error);
-            sessionStorage.removeItem('authSession');
+            localStorage.removeItem('authSession');
         }
 
         setLoading(false);
@@ -47,9 +46,45 @@ const AuthProvider = ({ children }) => {
 
     /*
     |--------------------------------------------------------------------------
+    | Sync login / logout / token updates across browser tabs
+    |--------------------------------------------------------------------------
+    */
+    useEffect(() => {
+        const handleStorageChange = (event) => {
+            if (event.key !== 'authSession') return;
+
+            if (!event.newValue) {
+                setUser(null);
+                setAccessToken(null);
+                return;
+            }
+
+            try {
+                const updatedSession = JSON.parse(event.newValue);
+
+                if (updatedSession.user && updatedSession.accessToken) {
+                    setUser(updatedSession.user);
+                    setAccessToken(updatedSession.accessToken);
+                } else {
+                    setUser(null);
+                    setAccessToken(null);
+                }
+            } catch (error) {
+                console.error('Failed to sync session across tabs:', error);
+                setUser(null);
+                setAccessToken(null);
+            }
+        };
+
+        window.addEventListener('storage', handleStorageChange);
+        return () => window.removeEventListener('storage', handleStorageChange);
+    }, []);
+
+    /*
+    |--------------------------------------------------------------------------
     | Update authenticated user
     |--------------------------------------------------------------------------
-    | Keeps React state and sessionStorage synchronized.
+    | Keeps React state and localStorage synchronized.
     | Accepts either an object of updates or an updater function.
     */
     const updateUser = (updates) => {
@@ -78,12 +113,12 @@ const AuthProvider = ({ children }) => {
         setUser(updatedUser);
 
         try {
-            const storedSession = sessionStorage.getItem('authSession');
+            const storedSession = localStorage.getItem('authSession');
 
             if (storedSession) {
                 const session = JSON.parse(storedSession);
 
-                sessionStorage.setItem(
+                localStorage.setItem(
                     'authSession',
                     JSON.stringify({
                         ...session,
@@ -118,7 +153,7 @@ const AuthProvider = ({ children }) => {
                 throw new Error('Refresh response did not contain an access token');
             }
 
-            const storedSession = sessionStorage.getItem('authSession');
+            const storedSession = localStorage.getItem('authSession');
             const session = storedSession
                 ? JSON.parse(storedSession)
                 : {};
@@ -136,7 +171,7 @@ const AuthProvider = ({ children }) => {
                 accessToken: data.accessToken,
             };
 
-            sessionStorage.setItem(
+            localStorage.setItem(
                 'authSession',
                 JSON.stringify(updatedSession)
             );
@@ -152,7 +187,7 @@ const AuthProvider = ({ children }) => {
         } catch (error) {
             console.error('Token refresh failed:', error);
 
-            sessionStorage.removeItem('authSession');
+            localStorage.removeItem('authSession');
             setUser(null);
             setAccessToken(null);
 
@@ -229,7 +264,7 @@ const AuthProvider = ({ children }) => {
             throw new Error('Invalid login response');
         }
 
-        sessionStorage.setItem(
+        localStorage.setItem(
             'authSession',
             JSON.stringify({
                 user: data.user,
@@ -266,7 +301,7 @@ const AuthProvider = ({ children }) => {
             console.error('Logout request failed:', error);
         }
 
-        sessionStorage.removeItem('authSession');
+        localStorage.removeItem('authSession');
 
         setUser(null);
         setAccessToken(null);
