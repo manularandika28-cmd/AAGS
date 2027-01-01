@@ -660,16 +660,6 @@ const Login = () => {
 
                         </div>
 
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-400/10 border border-emerald-300/20">
-
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-
-                            <span className="text-[9px] font-bold tracking-widest text-emerald-200">
-                                CONNECTED SERVICES
-                            </span>
-
-                        </div>
-
                     </div>
 
                     <div className="relative z-10 w-full max-w-2xl mx-auto flex-1 flex flex-col justify-center gap-3">
@@ -835,7 +825,6 @@ const Login = () => {
                         </div>
 
                         <div className="flex items-center justify-between text-[9px] font-bold tracking-[0.17em] text-blue-100/45">
-                            <span>EXPLORE AAGS FEATURES</span>
 
                             <span className="tabular-nums">
                                 {String(activeSlide + 1).padStart(2, '0')}
@@ -856,11 +845,6 @@ const Login = () => {
                             <p className="text-[10px] text-blue-100/50">
                                 University of Colombo
                             </p>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-[10px] text-blue-100/60">
-                            <Users size={13} />
-                            <span>Unified Institutional Platform</span>
                         </div>
 
                     </div>
