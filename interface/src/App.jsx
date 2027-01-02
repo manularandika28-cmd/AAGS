@@ -26,6 +26,7 @@ import MedicalReview from './pages/HOD/Medical_review';
 import LecturerDashboard from './pages/Lecturer/LecturerDashboard';
 import AttendanceManager from './pages/Lecturer/AttendanceManager';
 import MeetingManagement from './pages/Lecturer/MeetingManagement';
+import FingerprintRegistrationPanel from './pages/Lecturer/FingerprintRegistrationPanel';
 
 // Student
 import StudentDashboard from './pages/Student/StudentDashboard';
@@ -41,6 +42,7 @@ import AuditTrail from './pages/Administrator/AuditTrail';
 import SystemConfiguration from './pages/Administrator/SysConfig';
 import RolesAndPermissions from './pages/Administrator/RoleSettings';
 import BugsAndReports from './pages/Administrator/BugsAndReports';
+import AcademicTimetable from "./pages/Administrator/AcademicTimetable";
 
 // Dean
 import DeanDashboard from './pages/Dean/DeanDashboard';
@@ -240,6 +242,16 @@ function App() {
     }
 />
 
+
+<Route
+    path="/admin/academic-timetable"
+    element={
+        <ProtectedRoute allowedRoles={['Admin']}>
+            <AcademicTimetable />
+        </ProtectedRoute>
+    }
+/>
+
             <Route
               path="/admin/system-configuration"
               element={
@@ -331,6 +343,17 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
+            <Route
+    path="/lecturer/fingerprint-registration"
+    element={
+        <ProtectedRoute allowedRoles={['Lecturer']}>
+            <FingerprintRegistrationPanel />
+        </ProtectedRoute>
+    }
+/>
+
+            
 
             <Route
               path="/lecturer/meetings"
