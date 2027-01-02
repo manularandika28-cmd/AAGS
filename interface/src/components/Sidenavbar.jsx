@@ -18,6 +18,8 @@ import {
     ChevronRight,
     Clock,
     Bug,
+    Fingerprint
+    
 } from 'lucide-react';
 
 import logo from '../Assets/logo.svg';
@@ -118,6 +120,7 @@ const Sidenavbar = () => {
       path: '/admin/audit-logs',
       roles: ['Admin'],
     },
+    
 
     {
     name: 'BUGS & REPORTS',
@@ -125,6 +128,13 @@ const Sidenavbar = () => {
     path: '/admin/bugs-reports',
     roles: ['Admin'],
     },
+
+    {
+    name: 'ACADEMIC TIMETABLE',
+    icon: CalendarDays,
+    path: '/admin/academic-timetable',
+    roles: ['Admin'],
+},
 
     {
       name: 'SYSTEM CONFIGURATION',
@@ -150,6 +160,15 @@ const Sidenavbar = () => {
       path: '/lecturer/attendance',
       roles: ['Lecturer'],
     },
+
+   {
+    name: 'FINGERPRINT REGISTRATION',
+    icon: Fingerprint,
+    path: '/lecturer/fingerprint-registration',
+    roles: ['Lecturer'],
+},
+
+   
     {
       name: 'MEETINGS',
       icon: CalendarDays,
