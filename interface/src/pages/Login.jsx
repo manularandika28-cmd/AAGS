@@ -299,11 +299,11 @@ const Login = () => {
 
                                 <div>
                                     <p className="text-sm font-semibold text-[#071B38]">
-                                        Access your institutional account
+                                        Login to AAGS
                                     </p>
 
                                     <p className="text-xs text-slate-600 leading-relaxed mt-0.5">
-                                        Select your account category to access academic services and institutional administration.
+                                        Already have an account? Select your account category to access academic services
                                     </p>
                                 </div>
 
