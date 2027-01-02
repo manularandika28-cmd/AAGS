@@ -499,7 +499,7 @@ const Login = () => {
                     className="w-full pl-10 pr-3.5 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
                     placeholder={
                         role === 'Student'
-                            ? 'e.g. 2023/T/001'
+                            ? 'e.g. 20xxt0yyyy@stu.cmb.ac.lk'
                             : 'e.g. name@tech.cmb.ac.lk'
                     }
                 />
