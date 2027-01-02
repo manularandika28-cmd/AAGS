@@ -268,10 +268,77 @@ export const refreshToken = (req, res) => {
     });
 };
 
+const getCurrentRegistrationSemester = async () => {
+    const result = await pool.query(`
+        SELECT semester_name, academic_year
+        FROM academic_semesters
+        WHERE status = 'Active'
+                    AND (now() AT TIME ZONE 'Asia/Colombo')::date BETWEEN start_date AND end_date
+        ORDER BY start_date DESC, semester_id DESC
+    `);
+
+    if (result.rows.length !== 1) {
+        return null;
+    }
+
+    const semester = String(result.rows[0].semester_name || '').match(/(?:sem(?:ester)?\s*)?([12])\b/i)?.[1];
+    const academicYearStart = String(result.rows[0].academic_year || '').match(/\d{4}/)?.[0];
+
+    if (!semester || !academicYearStart) {
+        return null;
+    }
+
+    return {
+        semester: `Semester ${semester}`,
+        academicYear: result.rows[0].academic_year,
+        academicYearStart: Number(academicYearStart),
+    };
+};
+
+// GET /api/auth/registration-options
+export const getRegistrationOptions = async (req, res) => {
+    try {
+        const [departmentsResult, currentSemester] = await Promise.all([
+            pool.query(`
+                SELECT department_id, dep_name
+                FROM departments
+                ORDER BY dep_name
+            `),
+            getCurrentRegistrationSemester(),
+        ]);
+
+        // Cohort placement follows the current calendar year: e.g. academic year
+        // 2026-2027 maps registration year 2023 to Level 2 and 2024 to Level 1.
+        const registrationYears = currentSemester
+            ? [1, 2, 3, 4].map((level) => {
+                const year = currentSemester.academicYearStart - level - 1;
+                return {
+                    year,
+                    academic_level: `Level ${level}`,
+                };
+            }).sort((a, b) => a.year - b.year)
+            : [];
+
+        return res.status(200).json({
+            departments: departmentsResult.rows,
+            currentSemester: currentSemester
+                ? {
+                    semester: currentSemester.semester,
+                    academic_year: currentSemester.academicYear,
+                }
+                : null,
+            registrationYears,
+        });
+    } catch (error) {
+        console.error('Registration options error:', error);
+        return res.status(500).json({ error: 'Unable to load registration options.' });
+    }
+};
+
 // Self-registration for Student / Lecturer only
 // Creates a PENDING account (is_active = false) — requires Admin approval
 export const register = async (req, res) => {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, departmentId, registrationYear } = req.body;
 
     if (!name || !email || !password || !role) {
         return res.status(400).json({ error: 'All fields are required' });
@@ -281,6 +348,52 @@ export const register = async (req, res) => {
         return res.status(400).json({
             error: 'Self-registration is only available for Students and Lecturers.'
         });
+    }
+
+    let studentDetails = null;
+
+    if (role === 'Student') {
+        const parsedDepartmentId = Number(departmentId);
+        const parsedRegistrationYear = Number(registrationYear);
+
+        if (!Number.isInteger(parsedDepartmentId) || parsedDepartmentId < 1 || !Number.isInteger(parsedRegistrationYear)) {
+            return res.status(400).json({ error: 'Department and registration year are required for students.' });
+        }
+
+        try {
+            const [departmentResult, currentSemester] = await Promise.all([
+                pool.query('SELECT department_id FROM departments WHERE department_id = $1', [parsedDepartmentId]),
+                getCurrentRegistrationSemester(),
+            ]);
+
+            if (departmentResult.rows.length === 0) {
+                return res.status(400).json({ error: 'Please select a valid department.' });
+            }
+
+            if (!currentSemester) {
+                return res.status(409).json({
+                    error: 'Registration is unavailable because there is no single active academic semester for today. Please contact the Administrator.',
+                });
+            }
+
+            const academicLevel = currentSemester.academicYearStart - parsedRegistrationYear - 1;
+
+            if (academicLevel < 1 || academicLevel > 4) {
+                return res.status(400).json({
+                    error: 'The registration year does not map to a valid academic level for the current academic calendar.',
+                });
+            }
+
+            studentDetails = {
+                departmentId: parsedDepartmentId,
+                registrationYear: parsedRegistrationYear,
+                academicLevel: `Level ${academicLevel}`,
+                semester: currentSemester.semester,
+            };
+        } catch (error) {
+            console.error('Student registration validation error:', error);
+            return res.status(500).json({ error: 'Unable to validate student enrollment details.' });
+        }
     }
 
     try {
@@ -299,11 +412,30 @@ export const register = async (req, res) => {
 
         const passwordHash = await bcrypt.hash(password, 10);
 
-        await pool.query(
-            `INSERT INTO ${table} (${nameColumn}, email, password_hash, role_id, is_active)
-             VALUES ($1, $2, $3, $4, false)`,
-            [name, email, passwordHash, roleId]
-        );
+        if (role === 'Student') {
+            await pool.query(
+                `INSERT INTO students (
+                    student_name, email, password_hash, role_id, is_active,
+                    department_id, registration_year, academic_level, semester
+                ) VALUES ($1, $2, $3, $4, false, $5, $6, $7, $8)`,
+                [
+                    name,
+                    email,
+                    passwordHash,
+                    roleId,
+                    studentDetails.departmentId,
+                    studentDetails.registrationYear,
+                    studentDetails.academicLevel,
+                    studentDetails.semester,
+                ]
+            );
+        } else {
+            await pool.query(
+                `INSERT INTO ${table} (${nameColumn}, email, password_hash, role_id, is_active)
+                 VALUES ($1, $2, $3, $4, false)`,
+                [name, email, passwordHash, roleId]
+            );
+        }
 
         return res.status(201).json({
             message: 'Registration submitted. Awaiting Admin approval.'

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import logo from '../Assets/logo.svg';
 
+const REGISTRATION_OPTIONS_URL = 'http://localhost:3000/api/auth/registration-options';
+
 const Register = () => {
     const [step, setStep] = useState('choose-type'); // choose-type | form | success
     const [role, setRole] = useState(null); // 'Student' | 'Lecturer'
@@ -25,11 +27,47 @@ const Register = () => {
     const [identifier, setIdentifier] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [departmentId, setDepartmentId] = useState('');
+    const [registrationYear, setRegistrationYear] = useState('');
+    const [departments, setDepartments] = useState([]);
+    const [registrationYears, setRegistrationYears] = useState([]);
+    const [currentSemester, setCurrentSemester] = useState(null);
+    const [loadingOptions, setLoadingOptions] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const { registerUser } = useAuth();
+
+    useEffect(() => {
+        if (role !== 'Student' || step !== 'form') return undefined;
+
+        let isCurrent = true;
+        setLoadingOptions(true);
+
+        fetch(REGISTRATION_OPTIONS_URL)
+            .then(async (response) => {
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Unable to load student registration options.');
+                return data;
+            })
+            .then((data) => {
+                if (!isCurrent) return;
+                setDepartments(data.departments || []);
+                setRegistrationYears(data.registrationYears || []);
+                setCurrentSemester(data.currentSemester || null);
+            })
+            .catch((fetchError) => {
+                if (isCurrent) setError(fetchError.message);
+            })
+            .finally(() => {
+                if (isCurrent) setLoadingOptions(false);
+            });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [role, step]);
 
     const handleSelectType = (type) => {
         setRole(type);
@@ -65,6 +103,7 @@ const Register = () => {
                 email: identifier,
                 password,
                 role,
+                ...(role === 'Student' ? { departmentId, registrationYear } : {}),
             });
 
             setStep('success');
@@ -76,7 +115,7 @@ const Register = () => {
     };
 
     return (
-        <div className="min-h-screen bg-transparent flex items-center justify-center p-4 sm:p-6 lg:p-8 relative overflow-hidden">
+        <div className="min-h-screen bg-transparent flex items-center justify-center p-4 sm:p-6 lg:p-8 relative overflow-x-hidden">
 
             <div className="w-full max-w-lg min-h-[600px] bg-gradient-to-br from-white/82 via-white/68 to-blue-50/60 backdrop-blur-2xl border border-white/85 rounded-[26px] shadow-[0_20px_70px_rgba(15,35,70,0.18)] p-6 sm:p-8 flex flex-col justify-between relative z-10 gap-6">
 
@@ -267,6 +306,66 @@ const Register = () => {
                                 </div>
                             </div>
 
+                            {role === 'Student' && (
+                                <>
+                                    <div>
+                                        <label htmlFor="registration-department" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                            Enrolled Department
+                                        </label>
+                                        <select
+                                            id="registration-department"
+                                            required
+                                            value={departmentId}
+                                            onChange={(e) => setDepartmentId(e.target.value)}
+                                            disabled={loadingOptions || departments.length === 0}
+                                            className="w-full px-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all disabled:opacity-60"
+                                        >
+                                            <option value="" disabled>
+                                                {loadingOptions ? 'Loading departments...' : 'Select your department'}
+                                            </option>
+                                            {departments.map((department) => (
+                                                <option key={department.department_id} value={department.department_id}>
+                                                    {department.dep_name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="registration-year" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                            Initial Registration Year
+                                        </label>
+                                        <select
+                                            id="registration-year"
+                                            required
+                                            value={registrationYear}
+                                            onChange={(e) => setRegistrationYear(e.target.value)}
+                                            disabled={loadingOptions || registrationYears.length === 0}
+                                            className="w-full px-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all disabled:opacity-60"
+                                        >
+                                            <option value="" disabled>
+                                                {loadingOptions ? 'Loading years...' : 'Select your registration year'}
+                                            </option>
+                                            {registrationYears.map((yearOption) => (
+                                                <option key={yearOption.year} value={yearOption.year}>
+                                                    {yearOption.year} — {yearOption.academic_level}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {currentSemester && (
+                                            <p className="mt-1.5 text-[10px] text-slate-600">
+                                                Placement follows the current calendar: {currentSemester.semester} ({currentSemester.academic_year}).
+                                            </p>
+                                        )}
+                                        {!loadingOptions && !currentSemester && (
+                                            <p className="mt-1.5 text-[10px] text-amber-800">
+                                                Registration is unavailable until an active academic semester covering today is set.
+                                            </p>
+                                        )}
+                                    </div>
+                                </>
+                            )}
+
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                                     Password
@@ -325,7 +424,7 @@ const Register = () => {
 
                             <button
                                 type="submit"
-                                disabled={isSubmitting}
+                                disabled={isSubmitting || (role === 'Student' && (loadingOptions || !currentSemester || departments.length === 0 || registrationYears.length === 0))}
                                 className="group w-full bg-[#071B38] hover:bg-[#0c2b59] text-white font-semibold py-3 rounded-xl transition-all duration-300 shadow-md shadow-[#071B38]/15 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed text-xs flex items-center justify-center gap-2"
                             >
                                 <span>{isSubmitting ? 'Submitting...' : 'Submit Registration'}</span>
@@ -345,7 +444,7 @@ const Register = () => {
                                 </p>
                                 <p className="text-xs text-slate-600 leading-relaxed">
                                     Your account has been created and is <span className="font-semibold text-[#071B38]">pending Admin approval</span>.
-                                    You&apos;ll be able to sign in once it&apos;s approved.
+                                    Once approved, please meet the Administrator to complete fingerprint enrollment before using attendance features.
                                 </p>
                             </div>
                             <Link
