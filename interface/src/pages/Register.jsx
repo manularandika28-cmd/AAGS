@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import validator from 'validator';
 import { useAuth } from '../context/AuthContext';
 import {
     GraduationCap,
@@ -18,6 +19,14 @@ import {
 import logo from '../Assets/logo.svg';
 
 const REGISTRATION_OPTIONS_URL = 'http://localhost:3000/api/auth/registration-options';
+const STUDENT_EMAIL_REGEX = /^20\d{2}t0\d{4}@stu\.cmb\.ac\.lk$/i;
+const PASSWORD_OPTIONS = {
+    minLength: 12,
+    minLowercase: 1,
+    minUppercase: 1,
+    minNumbers: 1,
+    minSymbols: 1,
+};
 
 const Register = () => {
     const [step, setStep] = useState('choose-type'); // choose-type | form | success
@@ -35,6 +44,7 @@ const Register = () => {
     const [loadingOptions, setLoadingOptions] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const { registerUser } = useAuth();
@@ -72,11 +82,13 @@ const Register = () => {
     const handleSelectType = (type) => {
         setRole(type);
         setError('');
+        setFieldErrors({});
         setStep('form');
     };
 
     const handleBack = () => {
         setError('');
+        setFieldErrors({});
         setStep('choose-type');
         setRole(null);
     };
@@ -84,14 +96,27 @@ const Register = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        setFieldErrors({});
 
-        if (password !== confirmPassword) {
-            setError('Passwords do not match.');
+        const normalizedEmail = identifier.trim().toLowerCase();
+        const emailError = !validator.isEmail(normalizedEmail)
+            ? 'Enter a valid email address.'
+            : role === 'Student' && !STUDENT_EMAIL_REGEX.test(normalizedEmail)
+                ? 'Use your university student email format: 20YYt0XXXX@stu.cmb.ac.lk (your year and student number).'
+                : '';
+
+        if (emailError) {
+            setFieldErrors({ email: emailError });
             return;
         }
 
-        if (password.length < 8) {
-            setError('Password must be at least 8 characters.');
+        if (!validator.isStrongPassword(password, PASSWORD_OPTIONS)) {
+            setFieldErrors({ password: 'Use at least 12 characters with an uppercase letter, a lowercase letter, a number, and a symbol.' });
+            return;
+        }
+
+        if (password !== confirmPassword) {
+            setFieldErrors({ confirmPassword: 'Passwords do not match.' });
             return;
         }
 
@@ -100,7 +125,7 @@ const Register = () => {
         try {
             await registerUser({
                 name: fullName,
-                email: identifier,
+                email: normalizedEmail,
                 password,
                 role,
                 ...(role === 'Student' ? { departmentId, registrationYear } : {}),
@@ -108,7 +133,11 @@ const Register = () => {
 
             setStep('success');
         } catch (err) {
-            setError(err.message || 'Registration failed. Please try again.');
+            if (err.field) {
+                setFieldErrors({ [err.field]: err.message });
+            } else {
+                setError(err.message || 'Registration failed. Please try again.');
+            }
         } finally {
             setIsSubmitting(false);
         }
@@ -279,12 +308,19 @@ const Register = () => {
                                     <input
                                         type="text"
                                         required
+                                        aria-invalid={Boolean(fieldErrors.name)}
                                         value={fullName}
-                                        onChange={(e) => setFullName(e.target.value)}
+                                        onChange={(e) => {
+                                            setFullName(e.target.value);
+                                            setFieldErrors((previous) => ({ ...previous, name: '' }));
+                                        }}
                                         className="w-full pl-9 pr-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
                                         placeholder="e.g. Tony Perera"
                                     />
                                 </div>
+                                {fieldErrors.name && (
+                                    <p role="alert" className="mt-1.5 text-[10px] text-red-700">{fieldErrors.name}</p>
+                                )}
                             </div>
 
                             <div>
@@ -298,12 +334,23 @@ const Register = () => {
                                     <input
                                         type="email"
                                         required
+                                        autoComplete="email"
+                                        aria-invalid={Boolean(fieldErrors.email)}
+                                        aria-describedby={fieldErrors.email ? 'registration-email-error' : 'registration-email-hint'}
                                         value={identifier}
-                                        onChange={(e) => setIdentifier(e.target.value)}
+                                        onChange={(e) => {
+                                            setIdentifier(e.target.value);
+                                            setFieldErrors((previous) => ({ ...previous, email: '' }));
+                                        }}
                                         className="w-full pl-9 pr-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
-                                        placeholder="e.g. user@tech.cmb.ac.lk"
+                                        placeholder={role === 'Student' ? 'e.g. 2024t01234@stu.cmb.ac.lk' : 'Enter your email address'}
                                     />
                                 </div>
+                                {fieldErrors.email ? (
+                                    <p id="registration-email-error" role="alert" className="mt-1.5 text-[10px] text-red-700">{fieldErrors.email}</p>
+                                ) : role === 'Student' && (
+                                    <p id="registration-email-hint" className="mt-1.5 text-[10px] text-slate-600">Use your university student email: 20YYt0XXXX@stu.cmb.ac.lk.</p>
+                                )}
                             </div>
 
                             {role === 'Student' && (
@@ -339,7 +386,10 @@ const Register = () => {
                                             id="registration-year"
                                             required
                                             value={registrationYear}
-                                            onChange={(e) => setRegistrationYear(e.target.value)}
+                                            onChange={(e) => {
+                                                setRegistrationYear(e.target.value);
+                                                setFieldErrors((previous) => ({ ...previous, email: '' }));
+                                            }}
                                             disabled={loadingOptions || registrationYears.length === 0}
                                             className="w-full px-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all disabled:opacity-60"
                                         >
@@ -348,7 +398,7 @@ const Register = () => {
                                             </option>
                                             {registrationYears.map((yearOption) => (
                                                 <option key={yearOption.year} value={yearOption.year}>
-                                                    {yearOption.year} — {yearOption.academic_level}
+                                                    {yearOption.label || `${String(yearOption.year).slice(-2)}/${String(yearOption.year + 1).slice(-2)}`} — {yearOption.academic_level}
                                                 </option>
                                             ))}
                                         </select>
@@ -378,9 +428,15 @@ const Register = () => {
                                         type={showPassword ? 'text' : 'password'}
                                         required
                                         value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
+                                        autoComplete="new-password"
+                                        aria-invalid={Boolean(fieldErrors.password)}
+                                        aria-describedby={fieldErrors.password ? 'registration-password-error' : 'registration-password-hint'}
+                                        onChange={(e) => {
+                                            setPassword(e.target.value);
+                                            setFieldErrors((previous) => ({ ...previous, password: '' }));
+                                        }}
                                         className="w-full pl-9 pr-10 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
-                                        placeholder="At least 8 characters"
+                                        placeholder="12+ characters, mixed types"
                                     />
                                     <button
                                         type="button"
@@ -391,6 +447,11 @@ const Register = () => {
                                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
                                 </div>
+                                {fieldErrors.password ? (
+                                    <p id="registration-password-error" role="alert" className="mt-1.5 text-[10px] text-red-700">{fieldErrors.password}</p>
+                                ) : (
+                                    <p id="registration-password-hint" className="mt-1.5 text-[10px] text-slate-600">At least 12 characters, including uppercase, lowercase, a number, and a symbol.</p>
+                                )}
                             </div>
 
                             <div>
@@ -405,11 +466,19 @@ const Register = () => {
                                         type={showPassword ? 'text' : 'password'}
                                         required
                                         value={confirmPassword}
-                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                        autoComplete="new-password"
+                                        aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                                        onChange={(e) => {
+                                            setConfirmPassword(e.target.value);
+                                            setFieldErrors((previous) => ({ ...previous, confirmPassword: '' }));
+                                        }}
                                         className="w-full pl-9 pr-3 py-2.5 border border-white/85 rounded-xl bg-white/70 backdrop-blur-md focus:outline-none focus:border-[#4169E1] focus:bg-white/90 focus:ring-4 focus:ring-[#4169E1]/10 text-xs text-slate-800 transition-all"
                                         placeholder="••••••••"
                                     />
                                 </div>
+                                {fieldErrors.confirmPassword && (
+                                    <p role="alert" className="mt-1.5 text-[10px] text-red-700">{fieldErrors.confirmPassword}</p>
+                                )}
                             </div>
 
                             <div className="bg-white/60 backdrop-blur-md border border-white/80 rounded-xl p-3 flex gap-2.5 items-start">

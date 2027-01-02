@@ -228,7 +228,9 @@ const AuthProvider = ({ children }) => {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.error || 'Registration failed');
+            const error = new Error(data.error || 'Registration failed');
+            error.field = data.field;
+            throw error;
         }
 
         // Registration does not create a logged-in session.

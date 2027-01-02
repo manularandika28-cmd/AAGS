@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import validator from 'validator';
 import { pool } from '../db.js';
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -9,9 +10,11 @@ const REFRESH_SECRET = process.env.REFRESH_SECRET;
 export const login = async (req, res) => {
     const { email, password, role: requestedRole } = req.body;
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email.trim() || !password) {
         return res.status(400).json({ error: 'Email and password are required' });
     }
+
+    const normalizedEmail = email.trim().toLowerCase();
 
     try {
         let user = null;
@@ -30,7 +33,7 @@ switch (requestedRole) {
     case 'Student': {
         const result = await pool.query(
             'SELECT * FROM students WHERE email = $1',
-            [email]
+            [normalizedEmail]
         );
 
         if (result.rows.length > 0) {
@@ -45,7 +48,7 @@ switch (requestedRole) {
     case 'Lecturer': {
         const result = await pool.query(
             'SELECT * FROM lecturers WHERE email = $1',
-            [email]
+            [normalizedEmail]
         );
 
         if (result.rows.length > 0) {
@@ -60,7 +63,7 @@ switch (requestedRole) {
     case 'HOD': {
         const result = await pool.query(
             'SELECT * FROM hods WHERE email = $1',
-            [email]
+            [normalizedEmail]
         );
 
         if (result.rows.length > 0) {
@@ -75,7 +78,7 @@ switch (requestedRole) {
     case 'Dean': {
         const result = await pool.query(
             'SELECT * FROM deans WHERE email = $1',
-            [email]
+            [normalizedEmail]
         );
 
         if (result.rows.length > 0) {
@@ -90,7 +93,7 @@ switch (requestedRole) {
     case 'Admin': {
         const result = await pool.query(
             'SELECT * FROM admins WHERE email = $1',
-            [email]
+            [normalizedEmail]
         );
 
         if (result.rows.length > 0) {
@@ -106,7 +109,7 @@ switch (requestedRole) {
     case 'Medical Officer': {
         const result = await pool.query(
             'SELECT * FROM medical_officers WHERE email = $1',
-            [email]
+            [normalizedEmail]
         );
 
         if (result.rows.length > 0) {
@@ -135,7 +138,7 @@ if (!user) {
         `,
         [
             'Failed login attempt',
-            email,
+            normalizedEmail,
             null,
             req.ip,
             requestedRole,
@@ -308,12 +311,14 @@ export const getRegistrationOptions = async (req, res) => {
         ]);
 
         // Cohort placement follows the current calendar year: e.g. academic year
-        // 2026-2027 maps registration year 2023 to Level 2 and 2024 to Level 1.
+        // 2026-2027 maps 21/22 (2022) to Level 4, 22/23 (2023) to Level 3,
+        // 23/24 (2024) to Level 2, and 24/25 (2025) to Level 1.
         const registrationYears = currentSemester
             ? [1, 2, 3, 4].map((level) => {
                 const year = currentSemester.academicYearStart - level - 1;
                 return {
                     year,
+                    label: `${String(year).slice(-2)}/${String(year + 1).slice(-2)}`,
                     academic_level: `Level ${level}`,
                 };
             }).sort((a, b) => a.year - b.year)
@@ -339,14 +344,47 @@ export const getRegistrationOptions = async (req, res) => {
 // Creates a PENDING account (is_active = false) — requires Admin approval
 export const register = async (req, res) => {
     const { name, email, password, role, departmentId, registrationYear } = req.body;
+    const normalizedName = typeof name === 'string' ? name.trim() : '';
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const strongPasswordOptions = {
+        minLength: 12,
+        minLowercase: 1,
+        minUppercase: 1,
+        minNumbers: 1,
+        minSymbols: 1,
+    };
 
-    if (!name || !email || !password || !role) {
-        return res.status(400).json({ error: 'All fields are required' });
+    if (!normalizedName || !normalizedEmail || typeof password !== 'string' || !role) {
+        return res.status(400).json({ error: 'Name, email, password, and role are required.' });
+    }
+
+    if (normalizedName.length > 150) {
+        return res.status(400).json({ error: 'Name must be 150 characters or fewer.', field: 'name' });
+    }
+
+    if (!validator.isEmail(normalizedEmail)) {
+        return res.status(400).json({ error: 'Enter a valid email address.', field: 'email' });
+    }
+
+    if (!validator.isStrongPassword(password, strongPasswordOptions)) {
+        return res.status(400).json({
+            error: 'Use at least 12 characters with an uppercase letter, a lowercase letter, a number, and a symbol.',
+            field: 'password',
+        });
     }
 
     if (!['Student', 'Lecturer'].includes(role)) {
         return res.status(400).json({
             error: 'Self-registration is only available for Students and Lecturers.'
+        });
+    }
+
+    const studentEmailMatch = normalizedEmail.match(/^(20\d{2})t0\d{4}@stu\.cmb\.ac\.lk$/i);
+
+    if (role === 'Student' && !studentEmailMatch) {
+        return res.status(400).json({
+            error: 'Use your university student email format: 20YYt0XXXX@stu.cmb.ac.lk (your year and student number).',
+            field: 'email',
         });
     }
 
@@ -403,7 +441,7 @@ export const register = async (req, res) => {
 
         const existing = await pool.query(
             `SELECT 1 FROM ${table} WHERE email = $1`,
-            [email]
+            [normalizedEmail]
         );
 
         if (existing.rows.length > 0) {
@@ -419,8 +457,8 @@ export const register = async (req, res) => {
                     department_id, registration_year, academic_level, semester
                 ) VALUES ($1, $2, $3, $4, false, $5, $6, $7, $8)`,
                 [
-                    name,
-                    email,
+                    normalizedName,
+                    normalizedEmail,
                     passwordHash,
                     roleId,
                     studentDetails.departmentId,
@@ -433,7 +471,7 @@ export const register = async (req, res) => {
             await pool.query(
                 `INSERT INTO ${table} (${nameColumn}, email, password_hash, role_id, is_active)
                  VALUES ($1, $2, $3, $4, false)`,
-                [name, email, passwordHash, roleId]
+                [normalizedName, normalizedEmail, passwordHash, roleId]
             );
         }
 
@@ -441,6 +479,13 @@ export const register = async (req, res) => {
             message: 'Registration submitted. Awaiting Admin approval.'
         });
     } catch (error) {
+        if (error.code === '23505') {
+            return res.status(409).json({
+                error: 'An account with this university email already exists.',
+                field: 'email',
+            });
+        }
+
         console.error('Registration error:', error);
         return res.status(500).json({ error: 'Internal server error' });
     }
