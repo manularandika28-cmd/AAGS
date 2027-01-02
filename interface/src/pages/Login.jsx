@@ -299,11 +299,11 @@ const Login = () => {
 
                                 <div>
                                     <p className="text-sm font-semibold text-[#071B38]">
-                                        Access your institutional account
+                                        Login to AAGS
                                     </p>
 
                                     <p className="text-xs text-slate-600 leading-relaxed mt-0.5">
-                                        Select your account category to access academic services and institutional administration.
+                                        Already have an account? Select your account category to access academic services
                                     </p>
                                 </div>
 
@@ -601,15 +601,15 @@ const Login = () => {
                             </a>
 
                             <div className="space-x-2 text-[11px] text-slate-600">
-                                <a href="#privacy" className="hover:text-[#071B38] hover:underline">
-                                    Privacy
-                                </a>
+                                <Link to="/privacy" className="hover:text-[#071B38] hover:underline">
+                                Privacy
+                                </Link>
 
                                 <span>•</span>
-
-                                <a href="#terms" className="hover:text-[#071B38] hover:underline">
-                                    Terms
-                                </a>
+                           
+                                <Link to="/terms" className="hover:text-[#071B38] hover:underline">
+                                Terms
+                                </Link>
                             </div>
 
                         </div>
@@ -657,16 +657,6 @@ const Login = () => {
                                     Institutional Governance
                                 </p>
                             </div>
-
-                        </div>
-
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-400/10 border border-emerald-300/20">
-
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-
-                            <span className="text-[9px] font-bold tracking-widest text-emerald-200">
-                                CONNECTED SERVICES
-                            </span>
 
                         </div>
 
@@ -835,7 +825,6 @@ const Login = () => {
                         </div>
 
                         <div className="flex items-center justify-between text-[9px] font-bold tracking-[0.17em] text-blue-100/45">
-                            <span>EXPLORE AAGS FEATURES</span>
 
                             <span className="tabular-nums">
                                 {String(activeSlide + 1).padStart(2, '0')}
@@ -856,11 +845,6 @@ const Login = () => {
                             <p className="text-[10px] text-blue-100/50">
                                 University of Colombo
                             </p>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-[10px] text-blue-100/60">
-                            <Users size={13} />
-                            <span>Unified Institutional Platform</span>
                         </div>
 
                     </div>

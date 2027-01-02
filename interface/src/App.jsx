@@ -56,6 +56,10 @@ import MoMedicalReviews from "./pages/MedicalOfficer/MoMedicalReviews";
 //helps
 import HelpCenter from './pages/Help/HelpCenter';
 
+//Privacy and Terms
+import Privacy from './pages/Privacy';
+import Terms from './pages/Terms';
+
 
 
 function App() {
@@ -409,6 +413,13 @@ function App() {
     </ProtectedRoute>
   }
 />
+
+  {/* =====================================
+                privacy and terms
+            ===================================== */}
+            
+  <Route path="/privacy" element={<Privacy />} />
+  <Route path="/terms" element={<Terms />} />
 
 
             {/* =====================================
