@@ -8,6 +8,12 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+
+  server: {
+    host: true,
+    allowedHosts: true,
+  },
+  
   optimizeDeps: {
     include: ['react/jsx-runtime', 'react/jsx-dev-runtime', 'framer-motion'],
   },

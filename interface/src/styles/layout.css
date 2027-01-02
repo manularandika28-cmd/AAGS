@@ -589,5 +589,25 @@ body {
 }
 
 
+/* Smooth slide-in from left to center */
+@keyframes slideInFromLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.slide-in-left {
+  animation: slideInFromLeft 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.slide-in-left-delayed {
+  opacity: 0;
+  animation: slideInFromLeft 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 
 

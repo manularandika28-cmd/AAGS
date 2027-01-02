@@ -60,13 +60,12 @@ app.use(
 
 // Test database connection
 pool.connect((err, client, release) => {
-    if (err) {
-        console.error('Error connecting to PostgreSQL:', err.stack);
-    } else {
-        console.log('Successfully connected to PostgreSQL!');
-    }
-
-    if (client) release();
+  if (err) {
+    console.error('Error connecting to PostgreSQL:', err.stack);
+  } else {
+    console.log('Successfully connected to Supabase!');
+  }
+  if (client) release();
 });
 
 // API Routes
