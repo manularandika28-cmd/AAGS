@@ -3,8 +3,12 @@ import bcrypt from 'bcrypt';
 export const getPendingUsers = async (req, res) => {
     try {
         const students = await pool.query(
-            `SELECT student_id AS id, student_name AS name, email, 'Student' AS role, created_at
-             FROM students WHERE is_active = false`
+              `SELECT s.student_id AS id, s.student_name AS name, s.email, 'Student' AS role,
+                    s.created_at, s.registration_year, s.academic_level, s.semester,
+                    d.dep_name AS department_name
+               FROM students s
+               LEFT JOIN departments d ON d.department_id = s.department_id
+               WHERE s.is_active = false`
         );
 
         const lecturers = await pool.query(

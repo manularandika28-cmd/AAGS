@@ -7,7 +7,7 @@ import {
     Building2, Clock, KeyRound, Camera,
     Laptop, Calendar, ShieldCheck,
     AlertCircle, Loader2, ArrowLeft, Download, RefreshCw, Settings as SettingsIcon,
-    Trash2,
+    Trash2, Search,
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
@@ -98,8 +98,8 @@ const formatDate = (value, format = 'DD/MM/YYYY', timezone = 'Asia/Colombo') => 
 
         return `${day}/${month}/${year}`;
     } catch {
-    return '—';
-}
+        return '—';
+    }
 };
 
 const Settings = () => {
@@ -113,6 +113,7 @@ const Settings = () => {
     const navigate = useNavigate();
 
     const [activeSection, setActiveSection] = useState('profile');
+    const [searchQuery, setSearchQuery] = useState('');
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -159,32 +160,43 @@ const Settings = () => {
         [user?.role]
     );
 
+    const filteredSections = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return visibleSections;
+        return visibleSections.filter(
+            (section) =>
+                section.label.toLowerCase().includes(q) ||
+                section.group.toLowerCase().includes(q)
+        );
+    }, [visibleSections, searchQuery]);
+
     const activeItem = visibleSections.find((item) => item.id === activeSection);
 
     const showNotice = useCallback((type, message) => {
         setNotice({ type, message });
     }, []);
-    
-    const getFallbackRoute = (role) => {
-    const routes = {
-        Admin: '/admin/dashboard',
-        HOD: '/hod/dashboard',
-        Student: '/student/dashboard',
-        Dean: '/dean/dashboard',
-        Lecturer: '/lecturer/dashboard',
-        'Medical Officer': '/medical-officer/dashboard',
-    };
-    return routes[role] || '/';
-};
 
-const handleBack = () => {
-    const canGoBack = typeof window.history.state?.idx === 'number' && window.history.state.idx > 0;
-    if (canGoBack) {
-        navigate(-1);
-    } else {
-        navigate(getFallbackRoute(displayProfile?.role || user?.role));
-    }
-};
+    const getFallbackRoute = (role) => {
+        const routes = {
+            Admin: '/admin/dashboard',
+            HOD: '/hod/dashboard',
+            Student: '/student/dashboard',
+            Dean: '/dean/dashboard',
+            Lecturer: '/lecturer/dashboard',
+            'Medical Officer': '/medical-officer/dashboard',
+        };
+        return routes[role] || '/';
+    };
+
+    const handleBack = () => {
+        const canGoBack = typeof window.history.state?.idx === 'number' && window.history.state.idx > 0;
+        if (canGoBack) {
+            navigate(-1);
+        } else {
+            navigate(getFallbackRoute(displayProfile?.role || user?.role));
+        }
+    };
+
     const clearNotice = useCallback(() => setNotice(null), []);
 
     const fetchProfile = useCallback(async () => {
@@ -216,14 +228,14 @@ const handleBack = () => {
             setEditName(data.name || '');
             setEditEmail(data.email || '');
 
-          const loadedPreferences = {
-    ...DEFAULT_PREFERENCES,
-    ...(data.preferences || {}),
-    language: 'English',
-};
+            const loadedPreferences = {
+                ...DEFAULT_PREFERENCES,
+                ...(data.preferences || {}),
+                language: 'English',
+            };
 
             setPreferences(loadedPreferences);
-            applyTheme(loadedPreferences.theme);
+
         } catch (error) {
             showNotice('error', error.message);
         } finally {
@@ -532,249 +544,217 @@ const handleBack = () => {
     if (!user) return null;
 
     const exportUserData = () => {
-    try {
-        if (!profile) {
-            showNotice('error', 'Your account data is not available for export.');
-            return;
-        }
+        try {
+            if (!profile) {
+                showNotice('error', 'Your account data is not available for export.');
+                return;
+            }
 
-        const workbook = XLSX.utils.book_new();
+            const workbook = XLSX.utils.book_new();
 
-        // Account information
-        const accountData = [
-            { Field: 'User ID', Value: profile.user_id || '' },
-            { Field: 'Full Name', Value: profile.name || '' },
-            { Field: 'Email Address', Value: profile.email || '' },
-            { Field: 'Role', Value: profile.role || '' },
-            { Field: 'Department', Value: profile.department_name || '' },
-            { Field: 'Department ID', Value: profile.department_id || '' },
-            { Field: 'Academic Level', Value: profile.academic_level || '' },
-            { Field: 'Current Semester', Value: profile.current_semester || '' },
-            { Field: 'Account Status', Value: profile.is_active ? 'Active' : 'Inactive' },
-            { Field: 'Account Created', Value: profile.created_at || '' },
-            { Field: 'Profile Picture URL', Value: profile.profile_picture_url || '' },
-            { Field: 'Exported At', Value: new Date().toLocaleString() },
-        ];
+            const accountData = [
+                { Field: 'User ID', Value: profile.user_id || '' },
+                { Field: 'Full Name', Value: profile.name || '' },
+                { Field: 'Email Address', Value: profile.email || '' },
+                { Field: 'Role', Value: profile.role || '' },
+                { Field: 'Department', Value: profile.department_name || '' },
+                { Field: 'Department ID', Value: profile.department_id || '' },
+                { Field: 'Academic Level', Value: profile.academic_level || '' },
+                { Field: 'Current Semester', Value: profile.current_semester || '' },
+                { Field: 'Account Status', Value: profile.is_active ? 'Active' : 'Inactive' },
+                { Field: 'Account Created', Value: profile.created_at || '' },
+                { Field: 'Profile Picture URL', Value: profile.profile_picture_url || '' },
+                { Field: 'Exported At', Value: new Date().toLocaleString() },
+            ];
 
-        const accountSheet = XLSX.utils.json_to_sheet(accountData);
+            const accountSheet = XLSX.utils.json_to_sheet(accountData);
 
-        accountSheet['!cols'] = [
-            { wch: 25 },
-            { wch: 45 },
-        ];
-
-        XLSX.utils.book_append_sheet(
-            workbook,
-            accountSheet,
-            'Account Information'
-        );
-
-        // Preferences
-        const preferencesData = [
-            {
-                Setting: 'Notifications Enabled',
-                Value: preferences.notifications_enabled ? 'Enabled' : 'Disabled',
-            },
-            {
-                Setting: 'Notification Badge',
-                Value: preferences.notification_badge ? 'Enabled' : 'Disabled',
-            },
-            {
-                Setting: 'Theme',
-                Value: preferences.theme,
-            },
-            {
-                Setting: 'Language',
-                Value: 'English',
-            },
-            {
-                Setting: 'Timezone',
-                Value: preferences.timezone,
-            },
-            {
-                Setting: 'Date Format',
-                Value: preferences.date_format,
-            },
-            {
-                Setting: 'Large Interface Text',
-                Value: largeText ? 'Enabled' : 'Disabled',
-            },
-            {
-                Setting: 'Reduce Animations',
-                Value: reduceMotion ? 'Enabled' : 'Disabled',
-            },
-
-            {
-    Setting: 'Meeting Reminders',
-    Value: preferences.meeting_reminders_enabled ? 'Enabled' : 'Disabled',
-},
-{
-    Setting: 'Meeting Reminder Timing',
-    Value: `${preferences.meeting_reminder_minutes} minutes before`,
-},
-        ];
-
-        const preferencesSheet = XLSX.utils.json_to_sheet(preferencesData);
-
-        preferencesSheet['!cols'] = [
-            { wch: 30 },
-            { wch: 30 },
-        ];
-
-        XLSX.utils.book_append_sheet(
-            workbook,
-            preferencesSheet,
-            'Preferences'
-        );
-
-        // Student course information
-        if (profile.role === 'Student') {
-            const courses = (profile.courses || []).map((course) => ({
-                'Course Code': course.course_code || '',
-                'Course Name': course.course_name || '',
-                Credits: course.credit ?? '',
-                Semester: course.semester ?? '',
-                'Academic Level': course.academic_level ?? '',
-            }));
-
-            const coursesSheet = XLSX.utils.json_to_sheet(courses);
-
-            coursesSheet['!cols'] = [
-                { wch: 18 },
-                { wch: 40 },
-                { wch: 12 },
-                { wch: 15 },
-                { wch: 18 },
+            accountSheet['!cols'] = [
+                { wch: 25 },
+                { wch: 45 },
             ];
 
             XLSX.utils.book_append_sheet(
                 workbook,
-                coursesSheet,
-                'Academic Courses'
+                accountSheet,
+                'Account Information'
             );
+
+            const preferencesData = [
+                {
+                    Setting: 'Notifications Enabled',
+                    Value: preferences.notifications_enabled ? 'Enabled' : 'Disabled',
+                },
+                {
+                    Setting: 'Notification Badge',
+                    Value: preferences.notification_badge ? 'Enabled' : 'Disabled',
+                },
+                {
+                    Setting: 'Theme',
+                    Value: preferences.theme,
+                },
+                {
+                    Setting: 'Language',
+                    Value: 'English',
+                },
+                {
+                    Setting: 'Timezone',
+                    Value: preferences.timezone,
+                },
+                {
+                    Setting: 'Date Format',
+                    Value: preferences.date_format,
+                },
+                {
+                    Setting: 'Large Interface Text',
+                    Value: largeText ? 'Enabled' : 'Disabled',
+                },
+                {
+                    Setting: 'Reduce Animations',
+                    Value: reduceMotion ? 'Enabled' : 'Disabled',
+                },
+                {
+                    Setting: 'Meeting Reminders',
+                    Value: preferences.meeting_reminders_enabled ? 'Enabled' : 'Disabled',
+                },
+                {
+                    Setting: 'Meeting Reminder Timing',
+                    Value: `${preferences.meeting_reminder_minutes} minutes before`,
+                },
+            ];
+
+            const preferencesSheet = XLSX.utils.json_to_sheet(preferencesData);
+
+            preferencesSheet['!cols'] = [
+                { wch: 30 },
+                { wch: 30 },
+            ];
+
+            XLSX.utils.book_append_sheet(
+                workbook,
+                preferencesSheet,
+                'Preferences'
+            );
+
+            if (profile.role === 'Student') {
+                const courses = (profile.courses || []).map((course) => ({
+                    'Course Code': course.course_code || '',
+                    'Course Name': course.course_name || '',
+                    Credits: course.credit ?? '',
+                    Semester: course.semester ?? '',
+                    'Academic Level': course.academic_level ?? '',
+                }));
+
+                const coursesSheet = XLSX.utils.json_to_sheet(courses);
+
+                coursesSheet['!cols'] = [
+                    { wch: 18 },
+                    { wch: 40 },
+                    { wch: 12 },
+                    { wch: 15 },
+                    { wch: 18 },
+                ];
+
+                XLSX.utils.book_append_sheet(
+                    workbook,
+                    coursesSheet,
+                    'Academic Courses'
+                );
+            }
+
+            const filename = `AAGS_Account_Data_${new Date()
+                .toISOString()
+                .slice(0, 10)}.xlsx`;
+
+            XLSX.writeFile(workbook, filename);
+
+            showNotice('success', 'Your Excel data export has been downloaded.');
+
+        } catch (error) {
+            console.error('Excel export error:', error);
+            showNotice('error', 'Failed to generate your Excel data export.');
         }
-
-        const filename = `AAGS_Account_Data_${new Date()
-            .toISOString()
-            .slice(0, 10)}.xlsx`;
-
-        XLSX.writeFile(workbook, filename);
-
-        showNotice('success', 'Your Excel data export has been downloaded.');
-
-    } catch (error) {
-        console.error('Excel export error:', error);
-        showNotice('error', 'Failed to generate your Excel data export.');
-    }
-};
+    };
 
     const displayProfile = profile || user;
 
-    
-
     return (
-        <div className="min-h-screen bg-[var(--color-surface-card)] text-[var(--color-text-primary)] transition-colors">
+        <div className="min-h-screen bg-[var(--color-surface-background)] text-[var(--color-text-primary)] transition-colors">
             <Topnavbar />
 
-            <div className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-8">
-                {/* Page Header */}
-                <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                        <div className="mb-2 flex flex-wrap items-center gap-2.5">
-    <button
-        type="button"
-        onClick={handleBack}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)]/20 px-3 py-1 text-xs font-medium text-[var(--color-text-secondary)] backdrop-blur-md transition hover:bg-[var(--color-surface-subtle)]/30 hover:text-[var(--color-text-primary)]"
-    >
-        <ArrowLeft className="h-6 w-3.5" />
-        <span>Back</span>
-    </button>
-
-    <div className="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)]/20 px-2 text-xs font-medium text-[var(--color-text-muted)] backdrop-blur-md">
-        <SettingsIcon className="h-3.0 w-3.5" />
-        <span className="text-[var(--color-text-primary)] h=3.5 "> Account Settings</span>
-    </div>
-</div>
-
-<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-    Settings
-</h1>
-
-                        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                            Manage your account, preferences, and personal information.
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={fetchProfile}
-                        disabled={loading}
-                        className="inline-flex w-fit items-center gap-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-3.5 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] shadow-sm transition hover:border-[var(--color-text-muted)]/40 hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
-                    >
-                        <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                        Refresh
-                    </button>
-                </header>
-
-                {/* Status Notice Card */}
-                {notice && (
-                    <div
-                        role="status"
-                        className={`mb-6 flex items-start gap-3 rounded-2xl border px-4 py-3.5 shadow-sm ${
-                            notice.type === 'error'
-                                ? 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300'
-                                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        }`}
-                    >
-                        {notice.type === 'error'
-                            ? <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-                            : <Check className="mt-0.5 h-5 w-5 shrink-0" />
-                        }
-
-                        <p className="flex-1 text-sm font-medium">{notice.message}</p>
-
+            <div className="flex min-h-[calc(100vh-64px)] flex-col md:flex-row">
+                <aside className="flex w-full shrink-0 flex-col border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] md:sticky md:top-0 md:h-[calc(100vh-64px)] md:w-[272px] md:border-b-0 md:border-r lg:w-[290px]">
+                    <div className="flex-1 overflow-y-auto px-3 py-4">
                         <button
                             type="button"
-                            onClick={clearNotice}
-                            aria-label="Dismiss message"
-                            className="rounded-lg p-1 opacity-75 transition hover:bg-black/10 hover:opacity-100"
+                            onClick={handleBack}
+                            className="mb-3 flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)]"
                         >
-                            <X className="h-4 w-4" />
+                            <ArrowLeft className="h-4 w-4 shrink-0" />
+                            <span>Back to app</span>
                         </button>
-                    </div>
-                )}
 
-                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[272px_minmax(0,1fr)]">
-                    {/* Navigation Card */}
-                    <aside className="overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] shadow-sm">
-                        <div className="border-b border-[var(--color-border-subtle)] p-4">
-                            <div className="flex items-center gap-3">
+                        <div className="relative mb-5 px-0.5">
+                            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={(event) => setSearchQuery(event.target.value)}
+                                placeholder="Search"
+                                aria-label="Search settings"
+                                className="w-full rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-background)] py-2 pl-9 pr-8 text-sm text-[var(--color-text-primary)] outline-none transition placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-text-secondary)] focus:ring-2 focus:ring-[var(--color-text-muted)]/15"
+                            />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchQuery('')}
+                                    aria-label="Clear search"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)]"
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="mb-5">
+                            <p className="px-2.5 pb-2 text-xs font-medium text-[var(--color-text-muted)]">
+                                Profile
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setActiveSection('profile');
+                                    setConfirmRemovePhoto(false);
+                                    clearNotice();
+                                }}
+                                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[var(--color-surface-subtle)]"
+                            >
                                 <Avatar
                                     name={displayProfile.name || user.name}
                                     image={displayProfile.profile_picture_url || user.profile_picture_url}
                                     initials={getInitials}
-                                    size="md"
+                                    size="sm"
                                 />
-
-                                <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold">
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
                                         {displayProfile.name || user.name}
                                     </p>
-                                    <p className="mt-0.5 truncate text-xs text-[var(--color-text-muted)]">
+                                    <p className="truncate text-xs text-[var(--color-text-muted)]">
                                         {displayProfile.role || user.role}
                                     </p>
                                 </div>
-                            </div>
+                                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
+                            </button>
                         </div>
 
-                        <nav className="p-2.5" aria-label="Settings sections">
+                        <nav className="space-y-5" aria-label="Settings sections">
                             {['Account', 'Preferences', 'Information', 'Support'].map((group) => {
-                                const items = visibleSections.filter((item) => item.group === group);
+                                const items = filteredSections.filter((item) => item.group === group);
                                 if (!items.length) return null;
 
                                 return (
-                                    <div key={group} className="mb-3.5 last:mb-0">
-                                        <p className="px-3 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-muted)]">
+                                    <div key={group}>
+                                        <p className="px-2.5 pb-1.5 text-xs font-medium text-[var(--color-text-muted)]">
                                             {group}
                                         </p>
 
@@ -793,15 +773,14 @@ const handleBack = () => {
                                                             clearNotice();
                                                         }}
                                                         aria-current={active ? 'page' : undefined}
-                                                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition ${
+                                                        className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition ${
                                                             active
-                                                                ? 'bg-[var(--color-surface-subtle)] text-[var(--color-text-primary)] shadow-2xs ring-1 ring-[var(--color-border-default)]'
-                                                                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)]/70 hover:text-[var(--color-text-primary)]'
+                                                                ? 'bg-[var(--color-surface-subtle)] font-semibold text-[var(--color-text-primary)]'
+                                                                : 'font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)]/70 hover:text-[var(--color-text-primary)]'
                                                         }`}
                                                     >
                                                         <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)]'}`} />
                                                         <span className="flex-1 truncate">{item.label}</span>
-                                                        {active && <ChevronRight className="h-3.5 w-3.5 opacity-70" />}
                                                     </button>
                                                 );
                                             })}
@@ -809,34 +788,80 @@ const handleBack = () => {
                                     </div>
                                 );
                             })}
-                        </nav>
 
-                        <div className="border-t border-[var(--color-border-subtle)] p-2.5">
+                            {filteredSections.length === 0 && (
+                                <p className="px-2.5 py-4 text-center text-xs text-[var(--color-text-muted)]">
+                                    No settings match &ldquo;{searchQuery}&rdquo;
+                                </p>
+                            )}
+                        </nav>
+                    </div>
+
+                    <div className="border-t border-[var(--color-border-subtle)] p-3">
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            disabled={loggingOut}
+                            className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
+                        >
+                            {loggingOut
+                                ? <Loader2 className="h-4 w-4 animate-spin" />
+                                : <LogOut className="h-4 w-4" />
+                            }
+                            {loggingOut ? 'Signing out...' : 'Sign out'}
+                        </button>
+                    </div>
+                </aside>
+
+                <main className="min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-14 lg:py-10">
+                    <div className="mx-auto w-full max-w-3xl">
+                        <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                            <div>
+                                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                                    {activeItem?.label || 'Settings'}
+                                </h1>
+                                <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
+                                    {getSectionDescription(activeSection)}
+                                </p>
+                            </div>
+
                             <button
                                 type="button"
-                                onClick={handleLogout}
-                                disabled={loggingOut}
-                                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
+                                onClick={fetchProfile}
+                                disabled={loading}
+                                className="inline-flex h-9 w-fit shrink-0 items-center gap-2 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-3.5 text-xs font-medium text-[var(--color-text-secondary)] shadow-2xs transition hover:border-[var(--color-text-muted)]/40 hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
                             >
-                                {loggingOut
-                                    ? <Loader2 className="h-4 w-4 animate-spin" />
-                                    : <LogOut className="h-4 w-4" />
-                                }
-                                {loggingOut ? 'Signing out...' : 'Sign out'}
+                                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                                Refresh
                             </button>
-                        </div>
-                    </aside>
+                        </header>
 
-                    {/* Cards directly over backdrop (no separate main wrapper background) */}
-                    <main className="min-w-0">
-                        <div className="mb-5">
-                            <h2 className="text-xl font-bold tracking-tight">
-                                {activeItem?.label || 'Settings'}
-                            </h2>
-                            <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                                {getSectionDescription(activeSection)}
-                            </p>
-                        </div>
+                        {notice && (
+                            <div
+                                role="status"
+                                className={`mb-6 flex items-start gap-3 rounded-2xl border px-4 py-3.5 shadow-sm ${
+                                    notice.type === 'error'
+                                        ? 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300'
+                                        : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                }`}
+                            >
+                                {notice.type === 'error'
+                                    ? <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+                                    : <Check className="mt-0.5 h-5 w-5 shrink-0" />
+                                }
+
+                                <p className="flex-1 text-sm font-medium">{notice.message}</p>
+
+                                <button
+                                    type="button"
+                                    onClick={clearNotice}
+                                    aria-label="Dismiss message"
+                                    className="rounded-lg p-1 opacity-75 transition hover:bg-black/10 hover:opacity-100"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+                        )}
 
                         {loading ? (
                             <LoadingPanel />
@@ -907,15 +932,14 @@ const handleBack = () => {
                                 )}
 
                                 {activeSection === 'meetings' && (
-    <MeetingsSection
-        preferences={preferences}
-        savePreferences={savePreferences}
-        savingPrefKeys={savingPrefKeys}
-                showNotice={showNotice}
-                accessToken={accessToken}
-
-    />
-)}
+                                    <MeetingsSection
+                                        preferences={preferences}
+                                        savePreferences={savePreferences}
+                                        savingPrefKeys={savingPrefKeys}
+                                        showNotice={showNotice}
+                                        accessToken={accessToken}
+                                    />
+                                )}
 
                                 {activeSection === 'privacy' && <PrivacySection />}
 
@@ -927,27 +951,24 @@ const handleBack = () => {
                                     />
                                 )}
 
-                               {activeSection === 'data' && (
-    <DataSection
-        profile={displayProfile}
-        onExport={exportUserData}
-    />
-)}
+                                {activeSection === 'data' && (
+                                    <DataSection
+                                        profile={displayProfile}
+                                        onExport={exportUserData}
+                                    />
+                                )}
 
                                 {activeSection === 'help' && <HelpSection />}
 
                                 {activeSection === 'about' && <AboutSection profile={displayProfile} />}
                             </div>
                         )}
-                    </main>
-                </div>
+                    </div>
+                </main>
             </div>
         </div>
     );
 };
-
-
-
 
 function getSectionDescription(section) {
     const descriptions = {
@@ -968,32 +989,30 @@ function getSectionDescription(section) {
     return descriptions[section] || 'Manage your AAGS settings.';
 }
 
-/* -------------------------------------------------------------------------- */
-/* Card & Shared UI Primitives                                                */
-/* -------------------------------------------------------------------------- */
-
 const Panel = ({ title, description, icon: Icon, children, action }) => (
-    <section className="overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-[var(--color-border-subtle)] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div className="flex items-start gap-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)]">
-                    <Icon className="h-[18px] w-[18px] text-[var(--color-text-secondary)]" />
+    <section className="overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] shadow-2xs">
+        <div className="flex flex-col gap-3 border-b border-[var(--color-border-subtle)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70">
+                    <Icon className="h-4 w-4 text-[var(--color-text-secondary)]" />
                 </div>
                 <div>
-                    <h3 className="text-base font-semibold">{title}</h3>
-                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">{description}</p>
+                    <h3 className="text-[15px] font-semibold tracking-tight">{title}</h3>
+                    <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">{description}</p>
                 </div>
             </div>
-            {action}
+            {action && <div className="shrink-0">{action}</div>}
         </div>
         <div className="p-5 sm:p-6">{children}</div>
     </section>
 );
 
 const Avatar = ({ name, image, initials, size = 'lg' }) => {
-    const dimensions = size === 'md'
-        ? 'h-11 w-11 rounded-xl text-sm'
-        : 'h-24 w-24 rounded-2xl text-2xl';
+    const dimensions = size === 'sm'
+        ? 'h-9 w-9 rounded-full text-xs'
+        : size === 'md'
+            ? 'h-11 w-11 rounded-xl text-sm'
+            : 'h-24 w-24 rounded-2xl text-2xl';
 
     return (
         <div className={`flex shrink-0 items-center justify-center overflow-hidden border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] font-bold text-[var(--color-text-secondary)] ${dimensions}`}>
@@ -1010,7 +1029,7 @@ const PrimaryButton = ({ children, onClick, disabled, loading, type = 'button' }
         type={type}
         onClick={onClick}
         disabled={disabled || loading}
-        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-text-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-surface-background)] shadow-2xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--color-text-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--color-surface-background)] shadow-2xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
     >
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}
         {children}
@@ -1022,7 +1041,7 @@ const SecondaryButton = ({ children, onClick, disabled }) => (
         type="button"
         onClick={onClick}
         disabled={disabled}
-        className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
+        className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-4 py-2 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
     >
         {children}
     </button>
@@ -1040,12 +1059,11 @@ const Field = ({ label, value, onChange, type = 'text', placeholder, disabled, h
             placeholder={placeholder}
             disabled={disabled}
             autoComplete={autoComplete}
-            className="w-full rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-background)] px-3.5 py-3 text-sm text-[var(--color-text-primary)] outline-none transition placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-text-secondary)] focus:ring-2 focus:ring-[var(--color-text-muted)]/15 disabled:opacity-60"
+            className="w-full rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-background)] px-3.5 py-2.5 text-sm text-[var(--color-text-primary)] outline-none transition placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-text-secondary)] focus:ring-2 focus:ring-[var(--color-text-muted)]/15 disabled:opacity-60"
         />
         {hint && <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">{hint}</p>}
     </div>
 );
-
 
 const Select = ({ label, value, options, onChange, disabled }) => {
     const [open, setOpen] = React.useState(false);
@@ -1122,9 +1140,11 @@ const Select = ({ label, value, options, onChange, disabled }) => {
 
     return (
         <div className="relative" ref={dropdownRef}>
-            <label className="mb-2 block text-sm font-medium text-[var(--color-text-secondary)]">
-                {label}
-            </label>
+            {label && (
+                <label className="mb-2 block text-sm font-medium text-[var(--color-text-secondary)]">
+                    {label}
+                </label>
+            )}
 
             <button
                 type="button"
@@ -1135,9 +1155,9 @@ const Select = ({ label, value, options, onChange, disabled }) => {
                 aria-expanded={open}
                 className={`
                     flex w-full items-center justify-between gap-3
-                    rounded-xl border border-[var(--color-border-default)]
+                    rounded-full border border-[var(--color-border-default)]
                     bg-[var(--color-surface-background)]
-                    px-3.5 py-3 text-left text-sm
+                    px-4 py-2 text-left text-sm
                     text-[var(--color-text-primary)]
                     outline-none transition-all duration-200
                     focus:border-[var(--color-text-secondary)]
@@ -1161,11 +1181,10 @@ const Select = ({ label, value, options, onChange, disabled }) => {
                 <div
                     className="
                         absolute left-0 right-0 top-full z-50 mt-2
-                        overflow-hidden rounded-xl
+                        overflow-hidden rounded-2xl
                         border border-[var(--color-border-default)]
-                        bg-[var(--color-surface-background)]
+                        bg-[var(--color-surface-card)]
                         p-1.5 shadow-xl
-                        animate-in fade-in slide-in-from-top-1 duration-150
                     "
                     role="listbox"
                 >
@@ -1183,14 +1202,14 @@ const Select = ({ label, value, options, onChange, disabled }) => {
                                 onMouseEnter={() => setFocusedIndex(index)}
                                 className={`
                                     flex w-full items-center justify-between
-                                    rounded-lg px-3 py-2.5 text-left text-sm
+                                    rounded-xl px-3 py-2 text-left text-sm
                                     transition-colors duration-150
                                     ${
                                         isSelected
-                                            ? 'bg-[var(--color-surface-hover)] text-[var(--color-text-primary)] font-semibold'
-                                            : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]'
+                                            ? 'bg-[var(--color-surface-subtle)] font-semibold text-[var(--color-text-primary)]'
+                                            : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)]/70 hover:text-[var(--color-text-primary)]'
                                     }
-                                    ${isFocused ? 'bg-[var(--color-surface-hover)]' : ''}
+                                    ${isFocused ? 'bg-[var(--color-surface-subtle)]' : ''}
                                 `}
                             >
                                 <span>{option.label}</span>
@@ -1206,7 +1225,6 @@ const Select = ({ label, value, options, onChange, disabled }) => {
         </div>
     );
 };
-
 
 const Switch = ({ checked, onChange, disabled, label }) => (
     <button
@@ -1229,28 +1247,24 @@ const Switch = ({ checked, onChange, disabled, label }) => (
 );
 
 const PreferenceRow = ({ title, description, children, last = false }) => (
-    <div className={`flex items-center justify-between gap-5 py-4 first:pt-0 ${last ? 'pb-0' : 'border-b border-[var(--color-border-subtle)]'}`}>
+    <div className={`flex items-center justify-between gap-6 py-4 first:pt-0 ${last ? 'pb-0' : 'border-b border-[var(--color-border-subtle)]'}`}>
         <div className="min-w-0">
             <p className="text-sm font-semibold">{title}</p>
-            <p className="mt-1 max-w-2xl text-sm leading-5 text-[var(--color-text-muted)]">{description}</p>
+            <p className="mt-1 max-w-xl text-sm leading-5 text-[var(--color-text-muted)]">{description}</p>
         </div>
         <div className="shrink-0">{children}</div>
     </div>
 );
 
 const InfoTile = ({ label, value, icon: Icon }) => (
-    <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70 p-4">
-        <div className="mb-2.5 flex items-center gap-2 text-[var(--color-text-muted)]">
+    <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/50 p-4 transition hover:bg-[var(--color-surface-subtle)]">
+        <div className="mb-2 flex items-center gap-2 text-[var(--color-text-muted)]">
             <Icon className="h-4 w-4" />
             <span className="text-xs font-medium">{label}</span>
         </div>
         <p className="break-words text-sm font-semibold text-[var(--color-text-primary)]">{value || '—'}</p>
     </div>
 );
-
-/* -------------------------------------------------------------------------- */
-/* Sections                                                                   */
-/* -------------------------------------------------------------------------- */
 
 const ProfileSection = ({
     profile, editMode, editName, editEmail, setEditName, setEditEmail,
@@ -1266,7 +1280,7 @@ const ProfileSection = ({
             icon={User}
             action={!editMode && (
                 <SecondaryButton onClick={startEditing}>
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-3.5 w-3.5" />
                     Edit profile
                 </SecondaryButton>
             )}
@@ -1281,7 +1295,7 @@ const ProfileSection = ({
 
                     <div className="flex flex-wrap items-center justify-center gap-2">
                         <label
-                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-surface-subtle)] ${
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-surface-subtle)] ${
                                 uploadingPhoto ? 'pointer-events-none opacity-50' : ''
                             }`}
                         >
@@ -1308,7 +1322,7 @@ const ProfileSection = ({
                                 type="button"
                                 onClick={() => setConfirmRemovePhoto(true)}
                                 disabled={removingPhoto || uploadingPhoto}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300"
                             >
                                 <Trash2 className="h-3.5 w-3.5" />
                                 Remove photo
@@ -1323,7 +1337,7 @@ const ProfileSection = ({
                                 type="button"
                                 onClick={removeProfilePicture}
                                 disabled={removingPhoto}
-                                className="rounded-md bg-red-600 px-2 py-1 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                                className="rounded-lg bg-red-600 px-2 py-1 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                             >
                                 {removingPhoto ? 'Removing...' : 'Confirm'}
                             </button>
@@ -1331,7 +1345,7 @@ const ProfileSection = ({
                                 type="button"
                                 onClick={() => setConfirmRemovePhoto(false)}
                                 disabled={removingPhoto}
-                                className="rounded-md px-2 py-1 font-medium text-[var(--color-text-secondary)] hover:bg-black/5"
+                                className="rounded-lg px-2 py-1 font-medium text-[var(--color-text-secondary)] hover:bg-black/5"
                             >
                                 Cancel
                             </button>
@@ -1340,13 +1354,13 @@ const ProfileSection = ({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-bold">{profile?.name || 'User'}</h3>
+                    <h3 className="text-lg font-bold tracking-tight">{profile?.name || 'User'}</h3>
                     <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{profile?.email}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-2.5 py-1 text-xs font-medium">
+                        <span className="rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1 text-xs font-medium">
                             {profile?.role || 'Account'}
                         </span>
-                        <span className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                        <span className={`rounded-full px-3 py-1 text-xs font-medium ${
                             profile?.is_active
                                 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
                                 : 'bg-amber-500/10 text-amber-600 dark:text-amber-300'
@@ -1397,7 +1411,7 @@ const ProfileSection = ({
             description="Information associated with your institutional account."
             icon={Building2}
         >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 <InfoTile label="User ID" value={profile?.user_id} icon={KeyRound} />
                 <InfoTile label="Role" value={profile?.role} icon={ShieldCheck} />
                 <InfoTile label="Department" value={profile?.department_name || 'Not assigned'} icon={Building2} />
@@ -1418,7 +1432,7 @@ const PasswordInput = ({ label, value, onChange, visible, onToggle, autoComplete
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 autoComplete={autoComplete}
-                className="w-full rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-background)] px-3.5 py-3 pr-12 text-sm text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-text-secondary)] focus:ring-2 focus:ring-[var(--color-text-muted)]/15"
+                className="w-full rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-background)] px-3.5 py-2.5 pr-12 text-sm text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-text-secondary)] focus:ring-2 focus:ring-[var(--color-text-muted)]/15"
             />
             <button
                 type="button"
@@ -1538,53 +1552,71 @@ const NotificationsSection = ({ preferences, savePreferences, savingPrefKeys }) 
 
 const AppearanceSection = ({ preferences, savePreferences, savingPrefKeys }) => {
     const themes = [
+        { value: 'system', label: 'System', description: 'Follow device setting', icon: Monitor },
         { value: 'light', label: 'Light', description: 'Bright interface', icon: Sun },
         { value: 'dark', label: 'Dark', description: 'Low-light interface', icon: Moon },
-        { value: 'system', label: 'System', description: 'Follow device setting', icon: Monitor },
     ];
 
     const isSavingTheme = savingPrefKeys.includes('theme');
 
     return (
         <Panel
-            title="Interface theme"
+            title="Visual style"
             description="Choose how AAGS appears on this device."
             icon={Palette}
         >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {themes.map((theme) => {
-                    const Icon = theme.icon;
-                    const active = preferences.theme === theme.value;
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                    <p className="text-sm font-semibold">Color mode</p>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                        Use light or dark colors, or follow your system setting
+                    </p>
+                </div>
 
-                    return (
-                        <button
-                            key={theme.value}
-                            type="button"
-                            disabled={isSavingTheme}
-                            onClick={() => savePreferences({ theme: theme.value })}
-                            aria-pressed={active}
-                            className={`rounded-xl border p-4 text-left transition disabled:opacity-50 ${
-                                active
-                                    ? 'border-[var(--color-text-secondary)] bg-[var(--color-surface-subtle)] ring-1 ring-[var(--color-text-muted)]/20'
-                                    : 'border-[var(--color-border-default)] bg-[var(--color-surface-card)] hover:bg-[var(--color-surface-subtle)]/70'
-                            }`}
-                        >
-                            <div className="mb-4 flex items-center justify-between">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-surface-subtle)]">
-                                    <Icon className="h-5 w-5" />
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    {themes.map((theme) => {
+                        const Icon = theme.icon;
+                        const active = preferences.theme === theme.value;
+
+                        return (
+                            <button
+                                key={theme.value}
+                                type="button"
+                                disabled={isSavingTheme}
+                                onClick={() => savePreferences({ theme: theme.value })}
+                                aria-pressed={active}
+                                title={`${theme.label} — ${theme.description}`}
+                                className={`group flex flex-col items-center gap-1.5 rounded-2xl border p-1.5 transition disabled:opacity-50 ${
+                                    active
+                                        ? 'border-[var(--color-text-primary)] bg-[var(--color-surface-subtle)] ring-2 ring-[var(--color-text-primary)]/15'
+                                        : 'border-[var(--color-border-default)] bg-[var(--color-surface-card)] hover:border-[var(--color-text-muted)]'
+                                }`}
+                            >
+                                <div className={`relative flex h-12 w-20 items-center justify-center overflow-hidden rounded-xl border ${
+                                    theme.value === 'dark'
+                                        ? 'border-zinc-700 bg-zinc-900 text-zinc-200'
+                                        : theme.value === 'light'
+                                            ? 'border-zinc-200 bg-white text-zinc-700'
+                                            : 'border-zinc-300 bg-gradient-to-r from-white from-50% to-zinc-900 to-50% text-zinc-500'
+                                }`}>
+                                    <Icon className="h-4 w-4" />
+                                    {active && (
+                                        <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-text-primary)] text-[var(--color-surface-background)]">
+                                            <Check className="h-2.5 w-2.5" />
+                                        </span>
+                                    )}
                                 </div>
-                                {active && <Check className="h-4 w-4" />}
-                            </div>
-                            <p className="text-sm font-semibold">{theme.label}</p>
-                            <p className="mt-1 text-xs text-[var(--color-text-muted)]">{theme.description}</p>
-                        </button>
-                    );
-                })}
+                                <span className={`pb-0.5 text-[11px] font-medium ${active ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)]'}`}>
+                                    {theme.label}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
         </Panel>
     );
 };
-
 
 const RegionalSection = ({ preferences, savePreferences, savingPrefKeys }) => (
     <Panel
@@ -1592,40 +1624,61 @@ const RegionalSection = ({ preferences, savePreferences, savingPrefKeys }) => (
         description="Choose the language and regional formats used by supported AAGS features."
         icon={Globe}
     >
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <Select
-                label="Language"
-                value="English"
-                disabled
-                options={[
-                    { value: 'English', label: 'English' },
-                ]}
-            />
+        <div className="divide-y divide-[var(--color-border-subtle)]">
+            <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                    <p className="text-sm font-semibold">Language</p>
+                    <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">Interface display language</p>
+                </div>
+                <div className="w-full sm:w-64">
+                    <Select
+                        value="English"
+                        disabled
+                        options={[
+                            { value: 'English', label: 'English' },
+                        ]}
+                    />
+                </div>
+            </div>
 
-            <Select
-                label="Timezone"
-                value={preferences.timezone}
-                disabled={savingPrefKeys.includes('timezone')}
-                onChange={(value) => savePreferences({ timezone: value })}
-                options={[
-                    { value: 'Asia/Colombo', label: 'Sri Lanka (Asia/Colombo)' },
-                    { value: 'Asia/Kolkata', label: 'India (Asia/Kolkata)' },
-                    { value: 'Asia/Dubai', label: 'UAE (Asia/Dubai)' },
-                    { value: 'UTC', label: 'Coordinated Universal Time (UTC)' },
-                ]}
-            />
+            <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                    <p className="text-sm font-semibold">Timezone</p>
+                    <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">Used for dates and scheduled reminders</p>
+                </div>
+                <div className="w-full sm:w-64">
+                    <Select
+                        value={preferences.timezone}
+                        disabled={savingPrefKeys.includes('timezone')}
+                        onChange={(value) => savePreferences({ timezone: value })}
+                        options={[
+                            { value: 'Asia/Colombo', label: 'Sri Lanka (Asia/Colombo)' },
+                            { value: 'Asia/Kolkata', label: 'India (Asia/Kolkata)' },
+                            { value: 'Asia/Dubai', label: 'UAE (Asia/Dubai)' },
+                            { value: 'UTC', label: 'Coordinated Universal Time (UTC)' },
+                        ]}
+                    />
+                </div>
+            </div>
 
-            <Select
-                label="Date format"
-                value={preferences.date_format}
-                disabled={savingPrefKeys.includes('date_format')}
-                onChange={(value) => savePreferences({ date_format: value })}
-                options={[
-                    { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
-                    { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
-                    { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY' },
-                ]}
-            />
+            <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                    <p className="text-sm font-semibold">Date format</p>
+                    <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">How dates are displayed across AAGS</p>
+                </div>
+                <div className="w-full sm:w-64">
+                    <Select
+                        value={preferences.date_format}
+                        disabled={savingPrefKeys.includes('date_format')}
+                        onChange={(value) => savePreferences({ date_format: value })}
+                        options={[
+                            { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
+                            { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
+                            { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY' },
+                        ]}
+                    />
+                </div>
+            </div>
         </div>
 
         <div className="mt-6 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70 p-4">
@@ -1651,7 +1704,6 @@ const RegionalSection = ({ preferences, savePreferences, savingPrefKeys }) => (
         </p>
     </Panel>
 );
-
 
 const MeetingsSection = ({
     preferences,
@@ -1854,8 +1906,8 @@ const MeetingsSection = ({
                     />
                 </PreferenceRow>
 
-                <div className="border-b border-[var(--color-border-subtle)] py-4">
-                    <div className="mb-4">
+                <div className="flex flex-col gap-3 border-b border-[var(--color-border-subtle)] py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
                         <p className="text-sm font-semibold">
                             Reminder timing
                         </p>
@@ -1866,9 +1918,8 @@ const MeetingsSection = ({
                         </p>
                     </div>
 
-                    <div className="max-w-sm">
+                    <div className="w-full shrink-0 sm:w-52">
                         <Select
-                            label="Remind me before"
                             value={String(reminderMinutes)}
                             disabled={!remindersEnabled || savingMinutes}
                             onChange={(value) =>
@@ -1936,17 +1987,17 @@ const MeetingsSection = ({
                     </div>
 
                     {calendarStatus.loading ? (
-                        <span className="inline-flex w-fit items-center gap-2 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             Checking status...
                         </span>
                     ) : calendarStatus.connected ? (
-                        <span className="inline-flex w-fit items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
+                        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
                             <Check className="h-3.5 w-3.5" />
                             Connected
                         </span>
                     ) : (
-                        <span className="inline-flex w-fit items-center gap-2 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
                             Not connected
                         </span>
                     )}
@@ -1980,7 +2031,7 @@ const MeetingsSection = ({
                         type="button"
                         onClick={fetchCalendarStatus}
                         disabled={calendarStatus.loading}
-                        className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-3.5 py-2.5 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-surface-subtle)] disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-4 py-2 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-surface-subtle)] disabled:opacity-50"
                     >
                         <RefreshCw className={`h-4 w-4 ${calendarStatus.loading ? 'animate-spin' : ''}`} />
                         Refresh status
@@ -1991,7 +2042,7 @@ const MeetingsSection = ({
                             type="button"
                             onClick={disconnectGoogleCalendar}
                             disabled={disconnectingCalendar || calendarStatus.loading}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-500/15 disabled:opacity-50 dark:text-red-300"
+                            className="inline-flex items-center justify-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-500/15 disabled:opacity-50 dark:text-red-300"
                         >
                             {disconnectingCalendar
                                 ? <Loader2 className="h-4 w-4 animate-spin" />
@@ -2024,8 +2075,6 @@ const MeetingsSection = ({
     );
 };
 
-
-
 const AcademicSection = ({ profile }) => {
     const courses = profile?.courses || [];
 
@@ -2036,7 +2085,7 @@ const AcademicSection = ({ profile }) => {
                 description="Academic and departmental information associated with your account."
                 icon={GraduationCap}
             >
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <InfoTile label="Role" value={profile?.role} icon={Shield} />
                     <InfoTile label="User ID" value={profile?.user_id} icon={KeyRound} />
                     <InfoTile label="Department" value={profile?.department_name || 'Not assigned'} icon={Building2} />
@@ -2093,7 +2142,7 @@ const FeatureUnavailable = ({ title, description }) => (
         <div>
             <p className="text-sm font-semibold">{title}</p>
             <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">{description}</p>
-            <span className="mt-3 inline-flex rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-muted)]">
+            <span className="mt-3 inline-flex rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-muted)]">
                 Not available yet
             </span>
         </div>
@@ -2174,7 +2223,6 @@ const AccessibilitySection = ({ largeText, reduceMotion, updateAccessibility }) 
     </Panel>
 );
 
-
 const DataSection = ({ profile, onExport }) => (
     <Panel
         title="Your data"
@@ -2226,13 +2274,12 @@ const DataSection = ({ profile, onExport }) => (
 
                 <PrimaryButton onClick={onExport}>
                     <Download className="h-4 w-4" />
-                    Download 
+                    Download
                 </PrimaryButton>
             </div>
         </div>
     </Panel>
 );
-
 
 const HelpSection = () => (
     <Panel
@@ -2274,7 +2321,7 @@ const AboutSection = ({ profile }) => (
                 <p>Faculty of Technology</p>
                 {profile?.department_name && <p>{profile.department_name}</p>}
             </div>
-            <span className="mt-6 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+            <span className="mt-6 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
                 Version 1.0.0
             </span>
         </div>
@@ -2290,7 +2337,7 @@ const EmptyState = ({ title, description }) => (
 );
 
 const LoadingPanel = () => (
-    <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] shadow-sm">
+    <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-card)] shadow-2xs">
         <div className="text-center">
             <Loader2 className="mx-auto h-7 w-7 animate-spin text-[var(--color-text-muted)]" />
             <p className="mt-3 text-sm font-medium text-[var(--color-text-secondary)]">Loading your settings...</p>

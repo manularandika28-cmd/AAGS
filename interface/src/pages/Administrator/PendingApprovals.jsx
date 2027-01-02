@@ -179,6 +179,13 @@ const PendingApprovals = () => {
                         <p className="text-[11px] text-[var(--text-secondary)]">
                           {u.email}
                         </p>
+                        {u.role === 'Student' && (
+                          <p className="text-[10px] text-[var(--text-secondary)] mt-1">
+                            {[u.department_name, u.registration_year && `Registered ${u.registration_year}`, u.academic_level, u.semester]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
                       </div>
 
                       <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--surface-primary)] text-[var(--text-secondary)]">

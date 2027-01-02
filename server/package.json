@@ -9,6 +9,7 @@
         "@supabase/supabase-js": "^2.117.2",
         "bcrypt": "^6.0.0",
         "bcryptjs": "^3.0.2",
+        "bonjour-service": "^1.4.4",
         "cookie-parser": "^1.4.7",
         "cors": "^2.8.6",
         "dotenv": "^16.6.1",
@@ -21,6 +22,7 @@
         "mysql2": "^3.14.1",
         "node-cron": "^4.6.0",
         "nodemailer": "^7.0.13",
-        "pg": "^8.23.0"
+        "pg": "^8.23.0",
+        "xlsx": "^0.18.5"
     }
 }
